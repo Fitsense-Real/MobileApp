@@ -2,7 +2,7 @@
 # Base nueva aislada, IA y push apagados, correo dev-log (el codigo de recuperacion sale en esta consola).
 # Documentos SINTETICOS (evidencia/documentos_sinteticos): publicalos en una direccion https con certificado valido que
 # controle el equipo (los telefonos no aceptan certificados propios). Su referencia de aprobacion dice que NO son reales.
-# Uso, en la carpeta del Backend (generation 41c498a o posterior, compilado con mvnw.cmd -DskipTests package):
+# Uso, en la carpeta del Backend (generation a961b4a o posterior, compilado con mvnw.cmd -DskipTests package):
 #   $env:JWT_SECRET_PRUEBAS = "<clave local de pruebas, 64+ caracteres>"
 #   $env:DOCS_BASE = "https://<host-de-pruebas>/kora-sintetico"
 #   $env:PG_USER = "postgres"; $env:PG_PASSWORD = "<clave de tu PostgreSQL local>"   # base kora_qa_android ya creada y vacia
@@ -20,7 +20,10 @@ $a = @(
   "--spring.flyway.user=$env:PG_USER", "--spring.flyway.password=$env:PG_PASSWORD",
   "--authorization.jwt.secret=$env:JWT_SECRET_PRUEBAS",
   "--fitsense.ai.enabled=false", "--fitsense.ai.api-token=", "--fitsense.push.enabled=false", "--fitsense.cycle.manual-run.enabled=false",
-  "--fitsense.password-reset.delivery=dev-log", "--server.port=8080"
+  "--fitsense.password-reset.delivery=dev-log", "--server.port=8080",
+  # Backend #105: por omision no migra ninguna base. Esta es la base LOCAL de pruebas, nueva y desechable: migrarla aqui
+  # es lo esperado. Nunca uses esta opcion con otra base (desde #104 la base por omision del Backend es la real).
+  "--fitsense.flyway.migrate=true"
 )
 if (-not $SinDocumentos) {
   if (-not $env:DOCS_BASE) { throw "Define DOCS_BASE (https con certificado valido) o usa -SinDocumentos." }

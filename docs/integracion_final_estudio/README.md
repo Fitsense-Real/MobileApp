@@ -17,6 +17,7 @@ Orden del 28/11/2026. Base: `generation` `1cd9f97` (con la #32 fusionada). Backe
 | 10 | [Revisión final e integración con Backend #96](10_REVISION_FINAL_Y_BACKEND_96.md) |
 | 11 | [Documentos visualizados en Flutter: revisión y correcciones](11_DOCUMENTOS_EN_FLUTTER.md) |
 | 12 | [Términos y condiciones simplificados: casilla y lector sencillo](12_TERMINOS_SIMPLIFICADOS.md) |
+| 13 | [Integración con el Backend definitivo y preparación de QA Android](13_INTEGRACION_FINAL_Y_QA_ANDROID.md) |
 
 - **Evidencia:** [`evidencia/`](evidencia/), con los arneses en `evidencia/arnes/` y los documentos sintéticos en
   `evidencia/documentos_sinteticos/`.
