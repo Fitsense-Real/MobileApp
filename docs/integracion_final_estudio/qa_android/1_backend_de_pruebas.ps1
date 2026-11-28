@@ -20,11 +20,11 @@ $a = @(
   "--spring.flyway.user=$env:PG_USER", "--spring.flyway.password=$env:PG_PASSWORD",
   "--authorization.jwt.secret=$env:JWT_SECRET_PRUEBAS",
   "--fitsense.ai.enabled=false", "--fitsense.ai.api-token=", "--fitsense.push.enabled=false", "--fitsense.cycle.manual-run.enabled=false",
-  "--fitsense.password-reset.delivery=dev-log", "--server.port=8080",
-  # Backend #105: por omision no migra ninguna base. Esta es la base LOCAL de pruebas, nueva y desechable: migrarla aqui
-  # es lo esperado. Nunca uses esta opcion con otra base (desde #104 la base por omision del Backend es la real).
-  "--fitsense.flyway.migrate=true"
+  "--fitsense.password-reset.delivery=dev-log", "--server.port=8080"
 )
+# Backend #105: por omision no migra ninguna base. Esta es la base LOCAL de pruebas, nueva y desechable: migrarla aqui
+# es lo esperado. Nunca uses esta opcion con otra base (desde #104 la base por omision del Backend es la real).
+$a += "--fitsense.flyway.migrate=true"
 if (-not $SinDocumentos) {
   if (-not $env:DOCS_BASE) { throw "Define DOCS_BASE (https con certificado valido) o usa -SinDocumentos." }
   $docs = @(
