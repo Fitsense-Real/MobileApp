@@ -455,11 +455,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ),
     ),
   );
+  // Really no plan. During the first tour that is because the first plan is
+  // being prepared (the tour starts its generation); otherwise, the usual state.
   Widget emptyPlan() => surface(
-    widget.tourMode
-        ? Text(widget.tourReplay
-            ? 'Aquí verás tu plan de la semana.'
-            : 'Tu primera rutina se está preparando. Aquí aparecerá cuando esté lista.')
+    widget.tourMode && !widget.tourReplay
+        ? const Text('Tu primera rutina se está preparando. Aquí aparecerá cuando esté lista.')
         : Column(
             children: [
               const Text('No tienes un plan disponible.'),
@@ -856,6 +856,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             value: '${metric['weekStartDate']}',
             underline: const SizedBox.shrink(),
             icon: const Icon(Icons.calendar_today_outlined, size: 16),
+            // With large text «Semana del dd/mm/aaaa» did not fit its row (it overflowed at 200 %):
+            // the selector takes the width it has and the selected week wraps, still on the right.
+            isExpanded: true,
+            itemHeight: null,
+            selectedItemBuilder: (context) => [
+              for (final r in rows)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Semana del ${displayDate(r['weekStartDate'])}',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontSize: 12, color: Kora.muted),
+                  ),
+                ),
+            ],
             items: [
               for (final r in rows)
                 DropdownMenuItem(
@@ -1532,12 +1547,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     if (!favoritesLoaded || favoritesUser != user?.id) {
       Future.microtask(() => loadFavorites(user?.id));
     }
-    // In the tour the first plan is not shown yet and nothing is fetched.
+    // Kapi's tour is only a layer over this same screen: the person's real plan,
+    // metrics, history and profile (read-only), with their real loading and
+    // error states. Nothing is replaced by an empty or sample state.
     final tour = widget.tourMode;
-    final plan = tour ? const AsyncData<Json?>(null) : ref.watch(currentPlanProvider);
-    final metrics = tour ? const AsyncData<List<Json>>([]) : ref.watch(weeklyMetricsProvider);
-    final interventions = tour ? const AsyncData<List<Json>>([]) : ref.watch(interventionsProvider);
-    final profile = tour ? const AsyncData<Json?>(null) : ref.watch(dashboardProfileProvider);
+    final plan = ref.watch(currentPlanProvider);
+    final metrics = ref.watch(weeklyMetricsProvider);
+    final interventions = ref.watch(interventionsProvider);
+    final profile = ref.watch(dashboardProfileProvider);
     // Keeps workout reminders in sync with the plan (best effort, no UI).
     // Not during the tour: it would ask for the notification permission mid-way.
     if (!tour) ref.watch(reminderSyncProvider);
@@ -1687,8 +1704,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               if (plan.hasValue) todayRoutines(plan.value),
             ],
             if (tab == 1) ...[
-              if (!tour) const PainSafetyNotices(),
-              if (!tour) planLimitations(),
+              const PainSafetyNotices(),
+              planLimitations(),
               KeyedSubtree(
                 key: widget.tourTargets?.routines,
                 child: section(
@@ -1703,7 +1720,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 key: widget.tourTargets?.progress,
                 child: section(
                   metrics,
-                  (rows) => progress(rows, interventions.asData?.value ?? [], tour ? null : ref.watch(planAdaptationsProvider).asData?.value),
+                  (rows) => progress(rows, interventions.asData?.value ?? [], ref.watch(planAdaptationsProvider).asData?.value),
                   () => ref.invalidate(weeklyMetricsProvider),
                 ),
               ),
@@ -1714,14 +1731,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 () => ref.invalidate(interventionsProvider),
               ),
               const SizedBox(height: 24),
-              if (!tour) ...[
-                section(
-                  ref.watch(planAdaptationsProvider),
-                  adaptationHistory,
-                  () => ref.invalidate(planAdaptationsProvider),
-                ),
-                const SizedBox(height: 24),
-              ],
+              section(
+                ref.watch(planAdaptationsProvider),
+                adaptationHistory,
+                () => ref.invalidate(planAdaptationsProvider),
+              ),
+              const SizedBox(height: 24),
 
             ],
             if (tab == 3)

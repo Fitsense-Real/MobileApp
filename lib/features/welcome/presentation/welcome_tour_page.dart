@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/widgets/kora_ui.dart';
 import '../../../shared/widgets/mascot/kora_mascot.dart';
+import '../../../core/api/api_error.dart';
 import '../../authentication/presentation/providers/auth_provider.dart';
+import '../../dashboard/data/dashboard_repository.dart';
 import '../../dashboard/presentation/dashboard_tour_targets.dart';
+import '../../plans/data/plan_repository.dart';
 import '../../dashboard/presentation/pages/dashboard_page.dart';
 import '../data/welcome_store.dart';
 import 'first_plan_generation_controller.dart';
@@ -17,10 +20,15 @@ import 'tour/tour_steps.dart';
 
 /// Welcome tour over the real dashboard, while the first plan is generated.
 ///
-/// First time ([replay] false): mandatory (no skip), progress saved per user
-/// at every step and marked completed only on the last one; the generation
-/// is started (or resumed) on entry and checked again when the tour ends.
-/// Replay: same steps from Perfil, nothing is saved or generated.
+/// Kapi is a help layer over the person's real screens: their plan, workouts,
+/// metrics and history, as Kora shows them (read-only). A highlight waits until
+/// its data is loaded; an error is shown as it is, with «Reintentar».
+///
+/// First time ([replay] false): mandatory (no skip, except after a loading
+/// error), progress saved per user at every step and marked completed only on
+/// the last one; the generation is started (or resumed) on entry and checked
+/// again when the tour ends. Replay: same steps from Perfil, nothing is saved
+/// or generated, and it can be closed at any step.
 class WelcomeTourPage extends ConsumerStatefulWidget {
   const WelcomeTourPage({super.key, this.replay = false, this.steps = welcomeTourSteps});
   final bool replay;
@@ -125,8 +133,35 @@ class _WelcomeTourPageState extends ConsumerState<WelcomeTourPage> {
 
   void _measureAfterFrame() => WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
 
+  /// The real data of a step: whether the person has it, still loading, or an error.
+  /// A refresh keeps the value already shown.
+  /// [watch] only from build; elsewhere the value is read.
+  AsyncValue<bool>? _dataOf(TourStep s, {bool watch = false}) => switch (s.data) {
+        TourData.plan => (watch ? ref.watch(currentPlanProvider) : ref.read(currentPlanProvider)).whenData((plan) => plan != null),
+        TourData.metrics => (watch ? ref.watch(weeklyMetricsProvider) : ref.read(weeklyMetricsProvider)).whenData((rows) => rows.isNotEmpty),
+        TourData.none => null,
+      };
+
+  bool _waiting(AsyncValue<bool>? data) => data != null && !data.hasValue && !data.hasError;
+
+  void _retry() {
+    switch (current.data) {
+      case TourData.plan:
+        ref.invalidate(currentPlanProvider);
+      case TourData.metrics:
+        ref.invalidate(weeklyMetricsProvider);
+      case TourData.none:
+        break;
+    }
+  }
+
   Future<void> _measure() async {
     if (!mounted) return;
+    // The highlight is placed only on loaded data, never on a loading bar.
+    if (_waiting(_dataOf(current))) {
+      if (hole != null) setState(() => hole = null);
+      return;
+    }
     final key = current.target?.call(targets);
     final targetContext = key?.currentContext;
     if (targetContext == null) {
@@ -148,6 +183,12 @@ class _WelcomeTourPageState extends ConsumerState<WelcomeTourPage> {
 
   @override
   Widget build(BuildContext context) {
+    // When the plan or the metrics arrive (or are refreshed), the highlight is placed again.
+    ref.listen(currentPlanProvider, (_, _) => _measureAfterFrame());
+    ref.listen(weeklyMetricsProvider, (_, _) => _measureAfterFrame());
+    final data = loaded ? _dataOf(current, watch: true) : null;
+    final hasData = data?.asData?.value == true;
+    final failed = data != null && data.hasError && !data.hasValue;
     return PopScope(
       canPop: false,
       // System back / predictive back gesture (Android 16): one step back.
@@ -184,6 +225,11 @@ class _WelcomeTourPageState extends ConsumerState<WelcomeTourPage> {
                   total: widget.steps.length,
                   data: current,
                   replay: widget.replay,
+                  hasData: hasData,
+                  loading: _waiting(data),
+                  error: failed ? apiError(data.error!) : null,
+                  onRetry: failed ? _retry : null,
+                  onClose: widget.replay || failed ? _finish : null,
                   onBack: step > 0 ? () => _go(step - 1) : null,
                   onNext: _next,
                 ),
@@ -199,12 +245,28 @@ class _WelcomeTourPageState extends ConsumerState<WelcomeTourPage> {
 
 /// Kapi's message for a step, with progress and navigation.
 class TourCard extends StatelessWidget {
-  const TourCard({super.key, required this.step, required this.total, required this.data, required this.onNext, this.onBack, this.replay = false});
+  const TourCard({super.key, required this.step, required this.total, required this.data, required this.onNext, this.onBack, this.replay = false,
+      this.hasData = false, this.loading = false, this.error, this.onRetry, this.onClose});
   final int step, total;
   final TourStep data;
   final bool replay;
   final VoidCallback onNext;
   final VoidCallback? onBack;
+
+  /// The person has the data this step explains (a plan, closed weeks).
+  final bool hasData;
+
+  /// That data is still loading: the message stays neutral and nothing is highlighted yet.
+  final bool loading;
+
+  /// The data could not be loaded: said as it is, with a retry.
+  final String? error;
+  final VoidCallback? onRetry;
+
+  /// Leaves the tour (the replay at any step; the first tour only after an error).
+  final VoidCallback? onClose;
+
+  String get message => hasData && data.messageWithData != null ? data.messageWithData! : replay ? data.replayMessage ?? data.message : data.message;
 
   @override
   Widget build(BuildContext context) {
@@ -213,10 +275,13 @@ class TourCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(26),
       elevation: 6,
       shadowColor: const Color(0x330F2E25),
-      child: Padding(
+      // The close button sits in the card's corner, over its margin: it keeps a 44 px
+      // target without making the card taller (landscape phones, large text).
+      child: Stack(children: [
+      Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
+          Padding(padding: EdgeInsets.only(right: onClose != null ? 36 : 0), child: Row(children: [
             Expanded(
               child: Semantics(
                 label: 'Paso ${step + 1} de $total',
@@ -226,18 +291,45 @@ class TourCard extends StatelessWidget {
                 ),
               ),
             ),
-          ]),
+          ])),
           const SizedBox(height: 6),
-          ClipRRect(
+          Padding(padding: EdgeInsets.only(right: onClose != null ? 36 : 0), child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(value: (step + 1) / total, minHeight: 5, color: Kora.forest, backgroundColor: Colors.white),
-          ),
+          )),
           const SizedBox(height: 10),
           // Only the message scrolls when the card is limited (large text, small screen).
           Flexible(
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                MascotMessage(mood: data.mood, title: data.title, message: replay ? data.replayMessage ?? data.message : data.message, mascotSize: 76),
+                // With very large text Kapi stands above the message (not beside it) and the message
+                // grows up to 180 %: a long word («entrenamientos») is never split on a small phone.
+                if (MediaQuery.textScalerOf(context).scale(10) >= 16) ...[
+                  Align(alignment: Alignment.centerLeft, child: KoraMascot(mood: data.mood, size: 44)),
+                  const SizedBox(height: 6),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.8,
+                    child: MascotMessage(mood: data.mood, title: data.title, message: message, mascotSize: 0),
+                  ),
+                ] else
+                  MascotMessage(mood: data.mood, title: data.title, message: message, mascotSize: 76),
+                if (loading)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Semantics(
+                      label: 'Cargando tus datos',
+                      child: const ExcludeSemantics(child: LinearProgressIndicator(key: Key('tour-loading'), minHeight: 3, color: Kora.sage, backgroundColor: Colors.white)),
+                    ),
+                  ),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text('No se pudo cargar esta parte de Kora. $error', key: const Key('tour-error'), style: TextStyle(color: Colors.red.shade900, fontSize: 14, height: 1.4)),
+                  if (onRetry != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(onPressed: onRetry, style: TextButton.styleFrom(foregroundColor: Kora.forest, minimumSize: const Size(0, 44)), child: const Text('Reintentar')),
+                    ),
+                ],
                 if (data.showsResultChoices) ...[
                   const SizedBox(height: 10),
                   const ResultChoicesDemo(),
@@ -271,6 +363,19 @@ class TourCard extends StatelessWidget {
           ),
         ]),
       ),
+      if (onClose != null)
+        Positioned(
+          top: 2,
+          right: 2,
+          child: IconButton(
+            key: const Key('tour-close'),
+            onPressed: onClose,
+            tooltip: 'Cerrar recorrido',
+            icon: const Icon(Icons.close, size: 20, color: Kora.forest),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          ),
+        ),
+      ]),
     );
   }
 }
