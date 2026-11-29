@@ -77,6 +77,33 @@ String avoidedMovements(Json profile) {
   return avoided.isEmpty ? '' : '\nEvitas: ${avoided.join(', ')}';
 }
 
+/// Text scale of the bottom navigation labels: the person's [userScale], or the largest part of it
+/// with which the longest label fits [slotWidth] (the width of one destination) on one line, so no
+/// word is ever broken. From 115 % the letter spacing tightens to leave the text more room.
+({double scale, double letterSpacing}) navLabelScale(double userScale, double slotWidth,
+    {List<String> labels = const ['Inicio', 'Rutinas', 'Progreso', 'Perfil']}) {
+  double spacing(double scale) => scale > 1.15 ? .2 : 1;
+  bool fits(double scale) => labels.every((label) {
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: TextStyle(fontFamily: 'Poppins', fontSize: 12, letterSpacing: spacing(scale), fontWeight: FontWeight.w800)),
+          textDirection: TextDirection.ltr,
+          textScaler: TextScaler.linear(scale),
+          maxLines: 1,
+        )..layout();
+        final fit = painter.width <= slotWidth;
+        painter.dispose();
+        return fit;
+      });
+  if (userScale <= 1 || fits(userScale)) return (scale: userScale, letterSpacing: spacing(userScale));
+  var scale = userScale;
+  while (scale > 1 && !fits(scale)) {
+    scale -= .05;
+  }
+  scale = scale < 1 ? 1.0 : scale;
+  return (scale: scale, letterSpacing: spacing(scale));
+}
+
+
 /// M-15: the dropout risk is shown only while the study keeps it visible.
 const showDropoutRisk = StudyConfig.showDropoutRisk;
 
@@ -1561,16 +1588,23 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     return KoraPage(
       patternColor: const Color(0x0AD9FF59),
       maxWidth: 600,
-      bottomNavigationBar: NavigationBarTheme(
+      // Labels grow with the person's text up to the width each destination has: never a word
+      // broken in two («Progres/o»). Each destination keeps its tooltip (shown full size on a long
+      // press) and its label for screen readers.
+      bottomNavigationBar: LayoutBuilder(builder: (context, constraints) {
+        final nav = navLabelScale(MediaQuery.textScalerOf(context).scale(1), constraints.maxWidth / 4 - 2);
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: nav.scale,
+          child: NavigationBarTheme(
         data: NavigationBarThemeData(
-          height: 76,
+          height: 76 + (nav.scale - 1) * 16,
           backgroundColor: Colors.white,
           indicatorColor: Kora.lime,
           labelTextStyle: WidgetStateProperty.resolveWith(
             (states) => TextStyle(
               fontFamily: 'Poppins',
               fontSize: 12,
-              letterSpacing: 1,
+              letterSpacing: nav.letterSpacing,
               fontWeight: FontWeight.w800,
               color: states.contains(WidgetState.selected)
                   ? Kora.forest
@@ -1614,7 +1648,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             ),
           ],
         ),
-      ),
+          ),
+        );
+      }),
       child: RefreshIndicator(
         onRefresh: refresh,
         child: ListView(

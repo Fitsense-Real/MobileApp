@@ -35,7 +35,10 @@ class TourSpotlight extends StatelessWidget {
       // A highlighted element taller than most of the screen (real progress with large text) leaves
       // no space «away» from it: the card may then use up to three quarters, so its message is read.
       final huge = target != null && target.height > size.height * .6;
-      final room = huge ? size.height * .75 : math.max(away, size.height * .5);
+      // With very large text (from 160 %) Kapi's message needs more height to be read: the card
+      // may grow further, still leaving part of the highlighted element in view.
+      final large = MediaQuery.textScalerOf(context).scale(10) >= 16;
+      final room = huge ? size.height * (large ? .85 : .75) : math.max(away, size.height * (large ? .65 : .5));
       final maxCard = math.max(room - 24 - (cardOnTop ? safe.top : safe.bottom), floor);
       return Stack(children: [
         Positioned.fill(

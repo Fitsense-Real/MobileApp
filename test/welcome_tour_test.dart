@@ -124,7 +124,7 @@ void main() {
     await pumpWelcome(tester, FakeGeneration());
     await tapNext(tester); // plan card
     await tapNext(tester); // "Toca Rutinas"
-    expect(find.text('Toca «Rutinas» para ver dónde estarán tus entrenamientos.'), findsOneWidget);
+    expect(find.text(welcomeTourSteps[2].message), findsOneWidget, reason: '«Toca «Rutinas» para ver dónde estarán tus entrenamientos.»');
     // A different tab is outside the hole: the touch is absorbed.
     await tester.tap(find.text('Progreso'), warnIfMissed: false); await settle(tester);
     expect(find.text('PASO 3 DE ${welcomeTourSteps.length}'), findsOneWidget);

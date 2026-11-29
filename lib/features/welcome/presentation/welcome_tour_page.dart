@@ -270,6 +270,10 @@ class TourCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Very large text (from 160 %): the text keeps the size the person chose; Kapi goes above the
+    // message, the card and the bubble give it more width and «Atrás» becomes an icon with its label
+    // for screen readers, so the message has room and both buttons stay in view.
+    final large = MediaQuery.textScalerOf(context).scale(10) >= 16;
     return Material(
       color: Kora.ivory,
       borderRadius: BorderRadius.circular(26),
@@ -279,7 +283,7 @@ class TourCard extends StatelessWidget {
       // target without making the card taller (landscape phones, large text).
       child: Stack(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        padding: large ? const EdgeInsets.fromLTRB(12, 14, 12, 10) : const EdgeInsets.fromLTRB(16, 14, 16, 12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: EdgeInsets.only(right: onClose != null ? 36 : 0), child: Row(children: [
             Expanded(
@@ -298,44 +302,54 @@ class TourCard extends StatelessWidget {
             child: LinearProgressIndicator(value: (step + 1) / total, minHeight: 5, color: Kora.forest, backgroundColor: Colors.white),
           )),
           const SizedBox(height: 10),
-          // Only the message scrolls when the card is limited (large text, small screen).
+          // Only the message scrolls when the card is limited (large text, small screen), with a
+          // visible scrollbar: the rest of the message is never hidden, nor under the buttons.
+          // With very large text Kapi stays outside the scrolling area, always visible: above the message
+          // on a narrow card (portrait phone), beside it on a wide one (landscape), so the message keeps
+          // its height. With normal text Kapi speaks from beside the bubble, as everywhere in Kora.
           Flexible(
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                // With very large text Kapi stands above the message (not beside it) and the message
-                // grows up to 180 %: a long word («entrenamientos») is never split on a small phone.
-                if (MediaQuery.textScalerOf(context).scale(10) >= 16) ...[
-                  Align(alignment: Alignment.centerLeft, child: KoraMascot(mood: data.mood, size: 44)),
-                  const SizedBox(height: 6),
-                  MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.8,
-                    child: MascotMessage(mood: data.mood, title: data.title, message: message, mascotSize: 0),
-                  ),
-                ] else
-                  MascotMessage(mood: data.mood, title: data.title, message: message, mascotSize: 76),
-                if (loading)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Semantics(
-                      label: 'Cargando tus datos',
-                      child: const ExcludeSemantics(child: LinearProgressIndicator(key: Key('tour-loading'), minHeight: 3, color: Kora.sage, backgroundColor: Colors.white)),
-                    ),
-                  ),
-                if (error != null) ...[
-                  const SizedBox(height: 10),
-                  Text('No se pudo cargar esta parte de Kora. $error', key: const Key('tour-error'), style: TextStyle(color: Colors.red.shade900, fontSize: 14, height: 1.4)),
-                  if (onRetry != null)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(onPressed: onRetry, style: TextButton.styleFrom(foregroundColor: Kora.forest, minimumSize: const Size(0, 44)), child: const Text('Reintentar')),
-                    ),
-                ],
-                if (data.showsResultChoices) ...[
-                  const SizedBox(height: 10),
-                  const ResultChoicesDemo(),
-                ],
-              ]),
-            ),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final beside = large && constraints.maxWidth >= 420;
+              final stacked = large && !beside;
+              final scroll = _MessageScroll(
+                  key: ValueKey(step),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (stacked) ...[
+                      Align(alignment: Alignment.centerLeft, child: KoraMascot(mood: data.mood, size: 44)),
+                      const SizedBox(height: 6),
+                    ],
+                    MascotMessage(mood: data.mood, title: data.title, message: message,
+                        mascotSize: large ? 0 : 76, bubblePadding: large ? const EdgeInsets.all(12) : const EdgeInsets.fromLTRB(16, 14, 16, 14)),
+                    if (loading)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Semantics(
+                          label: 'Cargando tus datos',
+                          child: const ExcludeSemantics(child: LinearProgressIndicator(key: Key('tour-loading'), minHeight: 3, color: Kora.sage, backgroundColor: Colors.white)),
+                        ),
+                      ),
+                    if (error != null) ...[
+                      const SizedBox(height: 10),
+                      Text('No se pudo cargar esta parte de Kora. $error', key: const Key('tour-error'), style: TextStyle(color: Colors.red.shade900, fontSize: 14, height: 1.4)),
+                      if (onRetry != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(onPressed: onRetry, style: TextButton.styleFrom(foregroundColor: Kora.forest, minimumSize: const Size(0, 44)), child: const Text('Reintentar')),
+                        ),
+                    ],
+                    if (data.showsResultChoices) ...[
+                      const SizedBox(height: 10),
+                      const ResultChoicesDemo(),
+                    ],
+                  ]),
+                );
+              if (!beside) return scroll;
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(padding: const EdgeInsets.only(top: 4), child: KoraMascot(mood: data.mood, size: 56)),
+                const SizedBox(width: 8),
+                Expanded(child: scroll),
+              ]);
+            }),
           ),
           const SizedBox(height: 10),
           // Side by side when they fit; stacked on narrow screens or large text.
@@ -344,13 +358,22 @@ class TourCard extends StatelessWidget {
             overflowAlignment: OverflowBarAlignment.end,
             overflowSpacing: 4,
             children: [
-            TextButton.icon(
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back, size: 18),
-              label: const Text('Atrás'),
-              style: TextButton.styleFrom(foregroundColor: Kora.forest, minimumSize: const Size(0, 44),
-                  textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 14)),
-            ),
+            if (large)
+              IconButton(
+                onPressed: onBack,
+                tooltip: 'Atrás',
+                icon: const Icon(Icons.arrow_back),
+                color: Kora.forest,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              )
+            else
+              TextButton.icon(
+                onPressed: onBack,
+                icon: const Icon(Icons.arrow_back, size: 18),
+                label: const Text('Atrás'),
+                style: TextButton.styleFrom(foregroundColor: Kora.forest, minimumSize: const Size(0, 44),
+                    textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 14)),
+              ),
             FilledButton(
               onPressed: onNext,
               // The app theme makes buttons full width; inside this row they size to their label.
@@ -380,6 +403,37 @@ class TourCard extends StatelessWidget {
   }
 }
 
+/// Kapi's message area: scrolls when the card is limited, and then shows its scrollbar.
+class _MessageScroll extends StatefulWidget {
+  const _MessageScroll({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_MessageScroll> createState() => _MessageScrollState();
+}
+
+class _MessageScrollState extends State<_MessageScroll> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _controller,
+          // Room for the scrollbar, so it never covers the text.
+          padding: const EdgeInsets.only(right: 10),
+          child: widget.child,
+        ),
+      );
+}
+
 /// The three result options of the real exercise dialog, as an illustration.
 /// Not interactive and not tied to any workout.
 class ResultChoicesDemo extends StatelessWidget {
@@ -390,12 +444,18 @@ class ResultChoicesDemo extends StatelessWidget {
     label: 'Opciones al registrar un ejercicio: Lo completé, Lo hice parcialmente, No lo hice',
     child: IgnorePointer(
       child: Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final (label, selected) in const [('Lo completé', true), ('Lo hice parcialmente', false), ('No lo hice', false)])
-          Chip(
-            label: Text(label, style: const TextStyle(fontSize: 12)),
-            backgroundColor: selected ? Kora.lime : Colors.white,
-            side: const BorderSide(color: Color(0x1F0F2E25)),
-            visualDensity: VisualDensity.compact,
+        // Pills whose label can wrap by words (a Chip keeps one line and cut «parcialmente» with large text).
+        for (final (label, selected) in const [('Lo completé', true), ('Lo hice parcial\u00ADmente', false), ('No lo hice', false)])
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? Kora.lime : Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0x1F0F2E25)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Text(label, style: const TextStyle(fontSize: 12, color: Kora.forest)),
+            ),
           ),
       ]),
     ),
