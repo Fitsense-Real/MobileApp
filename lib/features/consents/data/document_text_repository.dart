@@ -1,6 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'legal_html.dart';
+
+export 'legal_html.dart' show DocumentBlock, LegalContent, LegalHtml;
 
 /// Downloads a public legal document (terms, privacy policy, study consent) to
 /// show it complete inside the app. Uses its own client: no JWT is ever sent to
@@ -10,42 +13,37 @@ class DocumentTextRepository {
       : _dio = dio ?? Dio(BaseOptions(connectTimeout: const Duration(seconds: 20), receiveTimeout: const Duration(seconds: 20), responseType: ResponseType.plain));
   final Dio _dio;
 
-  /// The document as ordered blocks (subtitles and paragraphs) for the reader.
-  Future<List<DocumentBlock>> fetchBlocks(String url) async => blocks(await fetchRaw(url));
+  /// The document as it is shown: its own title and its blocks.
+  Future<LegalContent> fetchContent(String url) async => content(await fetchRaw(url), baseUrl: url);
 
-  Future<String> fetch(String url) async => plainText(await fetchRaw(url));
+  /// The document's blocks (subtitles, paragraphs and list items), in order.
+  Future<List<DocumentBlock>> fetchBlocks(String url) async => (await fetchContent(url)).blocks;
 
-  /// Subtitles (`<h1>`…`<h4>`) and paragraphs of a text or simple HTML
-  /// document, in order. The text of each block is [plainText] (entities
-  /// decoded, links with their destination, nothing active).
-  static List<DocumentBlock> blocks(String raw) {
-    const mark = '\u0001';
-    // Plain text: paragraphs are separated by blank lines; line breaks inside a
-    // paragraph (lists, numbered items) are kept as they are.
+  /// The document's whole text: what the person would read.
+  Future<String> fetch(String url) async => (await fetchContent(url)).text;
+
+  /// A web page is read by its structure ([LegalHtml]): only the document,
+  /// without the site's menus, header, footer or language links. Plain text is
+  /// split into paragraphs by its blank lines; its line breaks are kept.
+  static LegalContent content(String raw, {String? baseUrl}) {
     if (!raw.contains('<')) {
-      return [
+      return LegalContent(blocks: [
         for (final paragraph in plainText(raw).split(RegExp(r'\n\s*\n')))
           if (paragraph.trim().isNotEmpty) DocumentBlock(paragraph.trim()),
-      ];
+      ]);
     }
-    final marked = raw.replaceAllMapped(RegExp(r'<h[1-4][^>]*>([\s\S]*?)</h[1-4]>', caseSensitive: false),
-        (m) => '<p>$mark${m[1]!.replaceAll(RegExp(r'<[^>]+>'), ' ')}</p>');
-    final text = plainText(marked);
-    final result = <DocumentBlock>[];
-    for (final paragraph in text.split(RegExp(r'\n\s*\n|\n(?=$mark)'))) {
-      for (final line in paragraph.split('\n')) {
-        final value = line.trim();
-        if (value.isEmpty || value == mark) continue;
-        result.add(value.startsWith(mark)
-            ? DocumentBlock(value.substring(1).replaceAll(RegExp(r'\s+'), ' ').trim(), heading: true)
-            : DocumentBlock(value));
-      }
-    }
-    return result;
+    return LegalHtml.read(raw, baseUrl: baseUrl);
+  }
+
+  /// The blocks of [raw], the document's title first (as a subtitle).
+  static List<DocumentBlock> blocks(String raw) {
+    final c = content(raw);
+    return [if (c.title != null) DocumentBlock(c.title!, heading: true), ...c.blocks];
   }
 
   /// Downloads the document and checks it can be shown (text or HTML, not
-  /// empty). The only network step: [fetch] and [fetchBlocks] read from it.
+  /// empty, and for a web page, the document can be told apart from the
+  /// site). The only network step: [fetch], [fetchBlocks] and [fetchContent] read from it.
   Future<String> fetchRaw(String url) async {
     final uri = Uri.tryParse(url);
     final allowed = uri != null && (uri.scheme == 'https' || (!kReleaseMode && uri.scheme == 'http')) && uri.host.isNotEmpty;
@@ -59,6 +57,7 @@ class DocumentTextRepository {
     final types = response.headers[Headers.contentTypeHeader] ?? const <String>[];
     if (!isDisplayable(types.isEmpty ? null : types.last, raw)) throw const FormatException(unsupportedFormat);
     if (plainText(raw).trim().isEmpty) throw const FormatException('El documento está vacío.');
+    content(raw, baseUrl: url); // a page whose document cannot be identified is not shown (nor accepted)
     return raw;
   }
 
@@ -116,19 +115,3 @@ class DocumentTextRepository {
 }
 
 final documentTextRepositoryProvider = Provider((ref) => DocumentTextRepository());
-
-/// A subtitle or a paragraph of a legal document.
-class DocumentBlock {
-  const DocumentBlock(this.text, {this.heading = false});
-  final String text;
-  final bool heading;
-
-  @override
-  bool operator ==(Object other) => other is DocumentBlock && other.text == text && other.heading == heading;
-
-  @override
-  int get hashCode => Object.hash(text, heading);
-
-  @override
-  String toString() => heading ? '## $text' : text;
-}

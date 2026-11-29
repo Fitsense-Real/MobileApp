@@ -17,6 +17,7 @@ import 'package:fitsense_mobile/features/consents/data/consents_repository.dart'
 import 'package:fitsense_mobile/features/consents/data/document_text_repository.dart';
 import 'package:fitsense_mobile/features/consents/domain/legal_documents.dart';
 import 'package:fitsense_mobile/shared/theme/app_theme.dart';
+import 'package:fitsense_mobile/features/consents/presentation/document_acceptance.dart';
 import 'support/fake_backend.dart';
 
 /// Synthetic documents for the tests only: never shown to participants.
@@ -155,10 +156,14 @@ void main() {
   Checkbox box(WidgetTester tester, String key) => tester.widget<Checkbox>(find.byKey(Key(key)));
 
   group('option A: Kora is only for participants', () {
-    testWidgets('the study is explained before anything is typed; nothing is pre-checked', (tester) async {
+    testWidgets('no redundant study card; option A said briefly next to the consent box; nothing is pre-checked', (tester) async {
       await open(tester);
-      expect(find.text('Kora es parte de un estudio'), findsOneWidget);
-      expect(find.textContaining('es exclusiva para las personas que aceptan participar'), findsOneWidget);
+      expect(find.text('Kora es parte de un estudio'), findsNothing, reason: 'the whole study is in the informed consent');
+      expect(find.textContaining('Crear', findRichText: true), findsWidgets, reason: 'the «Crear cuenta» title stays');
+      final note = find.text('Kora es exclusiva para quienes participan en el estudio. Participar es voluntario.');
+      expect(note, findsOneWidget);
+      expect(find.ancestor(of: note, matching: find.byWidgetPredicate((w) => w is DocumentAcceptance && w.type == ConsentType.studyParticipation)), findsOneWidget,
+          reason: 'the note sits next to the consent box, not in another card');
       expect(find.textContaining('Opcional'), findsNothing);
       for (final key in ['accept-TERMS_OF_SERVICE', 'accept-PRIVACY_POLICY', 'accept-study']) {
         expect(box(tester, key).value, isFalse, reason: '$key never pre-checked');

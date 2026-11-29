@@ -223,22 +223,13 @@ class _KoraAuthFormState extends ConsumerState<KoraAuthForm> {
         }
         _documentsError = null;
       }),
-      note: unavailable ? 'No se pudo abrir el documento, así que no se puede aceptar. Pulsa «${DocumentReaderPage.titleOf(document.type)}» para intentarlo de nuevo.' : null,
-      noteIsError: true,
+      note: unavailable
+          ? 'No se pudo abrir el documento, así que no se puede aceptar. Pulsa «${DocumentReaderPage.titleOf(document.type)}» para intentarlo de nuevo.'
+          // Option A, briefly and next to its own box: the whole study is in the informed consent.
+          : study ? 'Kora es exclusiva para quienes participan en el estudio. Participar es voluntario.' : null,
+      noteIsError: unavailable,
     );
   }
-
-  /// Option A, said before anything is typed.
-  Widget _studyIntro() => const KoraCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Kora es parte de un estudio', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          SizedBox(height: 6),
-          Text('Kora se usa dentro de un estudio de tesis de 12 semanas y es exclusiva para las personas que aceptan participar. '
-              'Antes de crear tu cuenta podrás leer los términos y condiciones, la política de privacidad y el consentimiento informado. '
-              'Participar es voluntario: si no deseas hacerlo, no se crea ninguna cuenta.',
-              style: TextStyle(color: Kora.muted, fontSize: 14, height: 1.45)),
-        ]),
-      );
 
   Widget _documentsBlock(PublishedDocuments documents, bool busy) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _acceptance(documents.terms!, busy, before: 'Acepto los '),
@@ -311,8 +302,6 @@ class _KoraAuthFormState extends ConsumerState<KoraAuthForm> {
           ),
           const SizedBox(height: 32),
           if (widget.register) ...[
-            _studyIntro(),
-            const SizedBox(height: 16),
             if (published != null && published.hasError && !published.isLoading)
               _signUpUnavailable(
                 title: 'No pudimos consultar los documentos',
