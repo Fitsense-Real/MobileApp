@@ -108,7 +108,7 @@ void main() {
 
     test('the reader gets subtitles and paragraphs in order; the text is not changed', () {
       expect(DocumentTextRepository.blocks('<h1>Título</h1><p>Uno &amp; dos.</p><h2>1. <b>Datos</b></h2><p>Tres.</p><ul><li>a</li><li>b</li></ul>')
-          .map((b) => '${b.heading ? '#' : ''}${b.text}'), ['#Título', 'Uno & dos.', '#1. Datos', 'Tres.', '• a', '• b']);
+          .map((b) => '${b.heading ? '#' : ''}${b.marker == null ? '' : '${b.marker} '}${b.text}'), ['#Título', 'Uno & dos.', '#1. Datos', 'Tres.', '• a', '• b']);
       expect(DocumentTextRepository.blocks('Primero.\n\n1. Uno\n2. Dos\n\nFin.').map((b) => b.text), ['Primero.', '1. Uno\n2. Dos', 'Fin.'],
           reason: 'plain text keeps its line breaks (lists stay lists)');
     });
@@ -153,7 +153,8 @@ void main() {
     final scaffold = tester.widget<Scaffold>(find.descendant(of: find.byType(DocumentReaderPage), matching: find.byType(Scaffold)));
     expect(scaffold.backgroundColor, Colors.white);
     final texts = tester.widgetList<Text>(find.descendant(of: find.byType(ListView), matching: find.byType(Text))).map((t) => t.data).toList();
-    expect(texts, ['Consentimiento informado', 'Versión C-PRUEBA-1', 'Términos sintéticos', 'Primer párrafo.', '1. Uso de la app', 'Segundo párrafo.']);
+    // The document's own title (its h1) is the title, once; then the version published by the backend.
+    expect(texts, ['Términos sintéticos', 'Versión C-PRUEBA-1', 'Primer párrafo.', '1. Uso de la app', 'Segundo párrafo.']);
     final subtitle = tester.widget<Text>(find.text('1. Uso de la app'));
     final paragraph = tester.widget<Text>(find.text('Primer párrafo.'));
     expect(subtitle.style!.fontWeight, FontWeight.w700);

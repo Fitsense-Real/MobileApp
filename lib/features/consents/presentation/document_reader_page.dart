@@ -35,7 +35,7 @@ class _DocumentReaderPageState extends ConsumerState<DocumentReaderPage> {
   static const _ink = Color(0xFF1F2421);
   static const _muted = Color(0xFF5B635E);
 
-  List<DocumentBlock>? blocks;
+  LegalContent? content;
   String? error;
 
   /// The bar shows the title only once the title of the text has scrolled away.
@@ -59,17 +59,42 @@ class _DocumentReaderPageState extends ConsumerState<DocumentReaderPage> {
   }
 
   Future<void> load() async {
-    setState(() { blocks = null; error = null; });
+    setState(() { content = null; error = null; });
     try {
-      final value = await ref.read(documentTextRepositoryProvider).fetchBlocks(widget.document.url);
-      if (mounted) setState(() => blocks = value);
+      final value = await ref.read(documentTextRepositoryProvider).fetchContent(widget.document.url);
+      if (mounted) setState(() => content = value);
     } catch (e) {
       if (mounted) setState(() => error = e is FormatException ? e.message : apiError(e));
     }
   }
 
   /// What the form learns when the person goes back.
-  bool? get _outcome => blocks != null ? true : error != null ? false : null;
+  bool? get _outcome => content != null ? true : error != null ? false : null;
+
+  static const _paragraph = TextStyle(color: _ink, fontSize: 16, height: 1.55);
+
+  Widget _block(DocumentBlock block) {
+    if (block.heading) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Text(block.text, style: const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w700, height: 1.35)),
+      );
+    }
+    if (block.meta) {
+      return Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(block.text, style: const TextStyle(color: _muted, fontSize: 14, height: 1.45)));
+    }
+    if (block.marker case final marker?) {
+      // A real list item: its bullet or number, and the text aligned after it.
+      return Padding(
+        padding: EdgeInsets.only(left: 4.0 + 18 * block.level, bottom: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: marker.length > 2 ? 30 : 20, child: Text(marker, style: _paragraph)),
+          Expanded(child: Text(block.text, style: _paragraph)),
+        ]),
+      );
+    }
+    return Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(block.text, style: _paragraph));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +114,7 @@ class _DocumentReaderPageState extends ConsumerState<DocumentReaderPage> {
           scrolledUnderElevation: 0,
           leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Volver', onPressed: () => Navigator.of(context).pop(_outcome)),
           title: AnimatedOpacity(
-            opacity: _titleInBar || blocks == null ? 1 : 0,
+            opacity: _titleInBar || content == null ? 1 : 0,
             duration: const Duration(milliseconds: 150),
             child: MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.3,
@@ -102,8 +127,8 @@ class _DocumentReaderPageState extends ConsumerState<DocumentReaderPage> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
-              child: switch ((blocks, error)) {
-                (final content?, _) => Scrollbar(
+              child: switch ((content, error)) {
+                (final doc?, _) => Scrollbar(
                     controller: _scroll,
                     child: SelectionArea(
                       child: ListView(
@@ -114,21 +139,12 @@ class _DocumentReaderPageState extends ConsumerState<DocumentReaderPage> {
                           // fits a 320 px phone); the text of the document grows up to 200 %.
                           MediaQuery.withClampedTextScaling(
                             maxScaleFactor: 1.4,
-                            child: Text(title, style: const TextStyle(color: _ink, fontSize: 22, fontWeight: FontWeight.w700, height: 1.3)),
+                            child: Text(doc.title ?? title, style: const TextStyle(color: _ink, fontSize: 22, fontWeight: FontWeight.w700, height: 1.3)),
                           ),
                           const SizedBox(height: 4),
                           Text('Versión ${widget.document.version}', style: const TextStyle(color: _muted, fontSize: 13)),
                           const SizedBox(height: 16),
-                          for (final block in content)
-                            Padding(
-                              padding: EdgeInsets.only(top: block.heading ? 12 : 0, bottom: block.heading ? 8 : 14),
-                              child: Text(
-                                block.text,
-                                style: block.heading
-                                    ? const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w700, height: 1.35)
-                                    : const TextStyle(color: _ink, fontSize: 16, height: 1.55),
-                              ),
-                            ),
+                          for (final block in doc.blocks) _block(block),
                         ],
                       ),
                     ),
