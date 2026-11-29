@@ -28,7 +28,15 @@ class TourSpotlight extends StatelessWidget {
       // so progress and buttons are always reachable.
       final safe = MediaQuery.paddingOf(context);
       final away = target == null ? size.height : cardOnTop ? target.top - 8 : size.height - target.bottom - 8;
-      final maxCard = math.max(math.max(away, size.height * .5) - 24 - (cardOnTop ? safe.top : safe.bottom), 120.0);
+      // At least 150 px (progress, message and buttons), within the screen: on a short landscape
+      // phone with a tall highlighted element (a real plan card) the card may cover part of it,
+      // but its controls are never cut.
+      final floor = math.min(150.0, size.height - 24 - safe.top - safe.bottom);
+      // A highlighted element taller than most of the screen (real progress with large text) leaves
+      // no space «away» from it: the card may then use up to three quarters, so its message is read.
+      final huge = target != null && target.height > size.height * .6;
+      final room = huge ? size.height * .75 : math.max(away, size.height * .5);
+      final maxCard = math.max(room - 24 - (cardOnTop ? safe.top : safe.bottom), floor);
       return Stack(children: [
         Positioned.fill(
           child: _HoleBarrier(

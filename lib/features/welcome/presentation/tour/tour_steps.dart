@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 import '../../../../shared/widgets/mascot/kora_mascot.dart';
 import '../../../dashboard/presentation/dashboard_tour_targets.dart';
 
+/// The real data a step explains: the current plan or the weekly metrics.
+enum TourData { none, plan, metrics }
+
 /// One step of the welcome tour over the real dashboard.
 class TourStep {
   const TourStep({
@@ -14,6 +17,8 @@ class TourStep {
     this.nextLabel,
     this.showsResultChoices = false,
     this.replayMessage,
+    this.data = TourData.none,
+    this.messageWithData,
   });
 
   /// Dashboard tab shown during the step.
@@ -38,12 +43,22 @@ class TourStep {
   /// created or shown.
   final bool showsResultChoices;
 
+  /// The real data behind the highlighted element. The highlight waits until it
+  /// is loaded; a pending answer is never taken for «no data».
+  final TourData data;
+
+  /// Text when the person already has that data (a plan, closed weeks): it
+  /// explains what the screen really shows. [message] (or [replayMessage])
+  /// explains the real empty state.
+  final String? messageWithData;
+
   bool get interactive => goesToTab != null;
 }
 
 /// Ordered so a new user learns: plan → workouts → honest recording →
 /// progress → reminders, and where to see this again. Texts describe only
-/// features that exist; Kapi never says the plan is ready.
+/// features that exist; Kapi never says the plan is ready. Steps over real
+/// data explain what the person really has ([TourStep.messageWithData]).
 const welcomeTourSteps = <TourStep>[
   TourStep(
     tab: 0,
@@ -60,6 +75,8 @@ const welcomeTourSteps = <TourStep>[
     title: 'Tu plan de la semana',
     message: 'Aquí verás tu plan semanal y los días que te quedan. ¡Cada semana es una nueva oportunidad!',
     replayMessage: 'Aquí verás tu plan semanal y los días que te quedan.',
+    data: TourData.plan,
+    messageWithData: 'Esta es tu rutina de la semana: sus entrenamientos y los días que te quedan. ¡Cada semana es una nueva oportunidad!',
   ),
   TourStep(
     tab: 0,
@@ -75,7 +92,9 @@ const welcomeTourSteps = <TourStep>[
     target: _routines,
     mood: MascotMood.explain,
     title: 'Rutinas',
-    message: 'Cada entrenamiento muestra su día y su duración. Al abrirlo puedes empezarlo en vivo, con cronómetro y descansos, o registrarlo si ya lo hiciste.',
+    message: 'Aquí verás tus entrenamientos con su día y su duración. Al abrir uno puedes empezarlo en vivo, con cronómetro y descansos, o registrarlo si ya lo hiciste.',
+    data: TourData.plan,
+    messageWithData: 'Cada entrenamiento muestra su día y su duración. Al abrirlo puedes empezarlo en vivo, con cronómetro y descansos, o registrarlo si ya lo hiciste.',
   ),
   TourStep(
     tab: 1,
@@ -99,6 +118,8 @@ const welcomeTourSteps = <TourStep>[
     mood: MascotMood.explain,
     title: 'Semana a semana',
     message: 'Aquí verás qué parte de tu plan cumpliste cada semana y los ajustes que haga Kora.',
+    data: TourData.metrics,
+    messageWithData: 'Este porcentaje es la parte de tu plan que cumpliste esa semana. Más abajo ves cómo vas semana a semana y los ajustes que hizo Kora.',
   ),
   TourStep(
     tab: 2,

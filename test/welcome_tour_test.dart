@@ -60,7 +60,7 @@ Future<GoRouter> pumpWelcome(WidgetTester tester, FakeGeneration generation, {St
       authViewModelProvider.overrideWith(SignedIn.new),
       planGenerationRepositoryProvider.overrideWithValue(generation),
       planRepositoryProvider.overrideWithValue(plans ?? PlansById()),
-      // The tour must not read the user's real data: any read is counted.
+      // The tour reads the user's real data (read-only): every read is counted.
       currentPlanProvider.overrideWith((ref) async { realDataReads++; return null; }),
       weeklyMetricsProvider.overrideWith((ref) async { realDataReads++; return []; }),
       interventionsProvider.overrideWith((ref) async { realDataReads++; return []; }),
@@ -146,7 +146,7 @@ void main() {
     expect((await stored()).tourStatus, TourStatus.inProgress);
   });
 
-  testWidgets('17 · the whole tour reads no user data and ends in the result screen', (tester) async {
+  testWidgets('17 · the whole tour reads the real data (only reads) and ends in the result screen', (tester) async {
     final generation = FakeGeneration(finds: [operation('PROCESSING')]);
     await pumpWelcome(tester, generation);
     for (var i = 0; i < welcomeTourSteps.length; i++) {
@@ -156,8 +156,9 @@ void main() {
     }
     expect(find.text('¡Ya conoces Kora!'), findsOneWidget, reason: 'case B: still generating');
     expect((await stored()).tourStatus, TourStatus.completed);
-    expect(realDataReads, 0, reason: 'the first plan is presented only after the tour');
-    expect(generation.startCalls, 1);
+    // Kapi explains the person's real screens: their plan, metrics and adjustments are read (never written).
+    expect(realDataReads, 3, reason: 'plan, weekly metrics and interventions: each read once, not reloaded at every step');
+    expect(generation.startCalls, 1, reason: 'the first plan is requested once, never again by the tour');
     await disposeTree(tester);
   });
 

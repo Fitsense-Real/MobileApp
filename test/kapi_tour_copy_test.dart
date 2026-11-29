@@ -10,9 +10,9 @@ void main() {
     'backend', 'servidor', 'inteligencia', 'algoritm', 'segundo', 'minuto', 'tardar', 'cargando',
   ];
 
-  test('no tour message (first time or replay) mentions generation, processes or waiting', () {
+  test('no tour message (first time, replay or with the person\'s data) mentions generation, processes or waiting', () {
     for (final step in welcomeTourSteps) {
-      for (final text in [step.title, step.message, if (step.replayMessage != null) step.replayMessage!]) {
+      for (final text in [step.title, step.message, if (step.replayMessage != null) step.replayMessage!, if (step.messageWithData != null) step.messageWithData!]) {
         final lower = text.toLowerCase();
         for (final word in forbidden) {
           expect(RegExp('(^|[^a-záéíóúñü])$word').hasMatch(lower), isFalse, reason: '«$text» contains «$word»');
