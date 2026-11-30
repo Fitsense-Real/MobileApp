@@ -77,6 +77,62 @@ String avoidedMovements(Json profile) {
   return avoided.isEmpty ? '' : '\nEvitas: ${avoided.join(', ')}';
 }
 
+/// Style of the title of each tab («Rutinas», «Tu Evolución», «Perfil»…).
+const headingStyle = TextStyle(fontSize: 25, fontWeight: FontWeight.w800, letterSpacing: -.8);
+
+/// Width of the widest word of [text] in [style] with [scaler].
+double widestWord(String text, TextStyle style, TextScaler scaler) {
+  var widest = 0.0;
+  for (final word in text.split(RegExp(r'\s+'))) {
+    final painter = TextPainter(text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)
+      ..layout();
+    widest = painter.width > widest ? painter.width : widest;
+    painter.dispose();
+  }
+  return widest;
+}
+
+/// Title of a tab with its buttons on the right («Actualizar datos», «Buscar rutinas»).
+///
+/// With large text on a narrow phone, a word of the title may be wider than the room left beside
+/// the buttons: at 200 % on 320 px, «Evolución» is 246 px wide and only 228 px remain beside the
+/// refresh button, so it was broken inside the word («Evolució» / «n»). Then the title takes the
+/// whole width (in as many lines as it needs, words never split) and the buttons go just under it,
+/// on the right: nothing overlaps and the text keeps the size the person chose. Only if a word is
+/// wider than the whole screen is the title reduced, just enough, and never below its 100 % size.
+class TabHeading extends StatelessWidget {
+  const TabHeading({super.key, required this.title, this.actions = const []});
+
+  final String title;
+  final List<Widget> actions;
+
+  /// Room taken by each button beside the title (Material's minimum touch target).
+  static const actionWidth = kMinInteractiveDimension;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final width = constraints.maxWidth;
+    final word = widestWord(title, DefaultTextStyle.of(context).style.merge(headingStyle), scaler);
+    final userScale = scaler.scale(100) / 100;
+    var text = Text(title, style: headingStyle);
+    if (word > width && userScale > 1) {
+      final fitted = (userScale * width / word).clamp(1.0, userScale).toDouble();
+      text = Text(title, style: headingStyle, textScaler: TextScaler.linear(fitted));
+    }
+    final beside = width - actions.length * actionWidth;
+    if (actions.isEmpty || word <= beside) {
+      return Row(children: [Expanded(child: text), ...actions]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      text,
+      const SizedBox(height: 6),
+      Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+    ]);
+  });
+}
+
 /// Text scale of the bottom navigation labels: the person's [userScale], or the largest part of it
 /// with which the longest label fits [slotWidth] (the width of one destination) on one line, so no
 /// word is ever broken. From 115 % the letter spacing tightens to leave the text more room.
@@ -265,14 +321,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ],
     ),
   );
-  Widget heading(String text) => Text(
-    text,
-    style: const TextStyle(
-      fontSize: 25,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -.8,
-    ),
-  );
+  Widget heading(String text) => Text(text, style: headingStyle);
   Widget label(String text, {Color color = Kora.muted}) => Text(
     text.toUpperCase(),
     style: TextStyle(
@@ -1658,23 +1707,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: tab == 0
-                      ? const Align(
-                          alignment: Alignment.centerLeft,
-                          child: KoraLogo(width: 56),
-                        )
-                      : heading(
-                          tab == 1
-                              ? (favoritesOnly ? 'Mis favoritos' : 'Rutinas')
-                              : tab == 2
-                              ? 'Tu Evolución'
-                              : 'Perfil',
-                        ),
-                ),
-                if (tab == 0) ...[
+            if (tab == 0)
+              Row(
+                children: [
+                  const Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: KoraLogo(width: 56),
+                    ),
+                  ),
                   tool(
                     Icons.notifications_none,
                     'Novedades de tu plan',
@@ -1686,19 +1727,27 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     child: avatar(user?.firstName ?? ''),
                   ),
                 ],
-                if (tab == 1)
-                  tool(
-                    Icons.search,
-                    'Buscar rutinas',
-                    () => setState(() {
-                      searching = !searching;
-                      if (!searching) query = '';
-                    }),
-                  ),
-                if (tab == 2) tool(Icons.refresh, 'Actualizar datos', refresh),
-
-              ],
-            ),
+              )
+            else
+              TabHeading(
+                title: tab == 1
+                    ? (favoritesOnly ? 'Mis favoritos' : 'Rutinas')
+                    : tab == 2
+                    ? 'Tu Evolución'
+                    : 'Perfil',
+                actions: [
+                  if (tab == 1)
+                    tool(
+                      Icons.search,
+                      'Buscar rutinas',
+                      () => setState(() {
+                        searching = !searching;
+                        if (!searching) query = '';
+                      }),
+                    ),
+                  if (tab == 2) tool(Icons.refresh, 'Actualizar datos', refresh),
+                ],
+              ),
             const SizedBox(height: 26),
             if (tab == 0) ...[
               heading(user == null ? 'Hola' : 'Hola, ${user.firstName}'),
