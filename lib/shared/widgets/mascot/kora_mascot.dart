@@ -130,6 +130,7 @@ class MascotMessage extends StatelessWidget {
     this.title,
     this.mascotSize = 96,
     this.dark = false,
+    this.bubblePadding = const EdgeInsets.fromLTRB(16, 14, 16, 14),
   });
 
   final MascotMood mood;
@@ -140,10 +141,13 @@ class MascotMessage extends StatelessWidget {
   /// On forest backgrounds the bubble keeps ivory for contrast.
   final bool dark;
 
+  /// Inner space of the bubble (narrower with very large text on small phones).
+  final EdgeInsets bubblePadding;
+
   @override
   Widget build(BuildContext context) {
     final bubble = Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: bubblePadding,
       decoration: BoxDecoration(
         color: dark ? Kora.ivory : Colors.white,
         borderRadius: const BorderRadius.only(
@@ -166,8 +170,10 @@ class MascotMessage extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        KoraMascot(mood: mood, size: mascotSize),
-        const SizedBox(width: 8),
+        if (mascotSize > 0) ...[
+          KoraMascot(mood: mood, size: mascotSize),
+          const SizedBox(width: 8),
+        ],
         Expanded(child: Padding(padding: EdgeInsets.only(bottom: mascotSize * .35), child: bubble)),
       ]),
     );

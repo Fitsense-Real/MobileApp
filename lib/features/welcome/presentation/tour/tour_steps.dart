@@ -55,6 +55,9 @@ class TourStep {
   bool get interactive => goesToTab != null;
 }
 
+/// Long words carry soft hyphens (\u00AD) at a syllable: invisible, they only show as «-» when
+/// the word does not fit the line with very large text on a small phone (instead of a broken word).
+///
 /// Ordered so a new user learns: plan → workouts → honest recording →
 /// progress → reminders, and where to see this again. Texts describe only
 /// features that exist; Kapi never says the plan is ready. Steps over real
@@ -73,18 +76,18 @@ const welcomeTourSteps = <TourStep>[
     target: _planCard,
     mood: MascotMood.explain,
     title: 'Tu plan de la semana',
-    message: 'Aquí verás tu plan semanal y los días que te quedan. ¡Cada semana es una nueva oportunidad!',
+    message: 'Aquí verás tu plan semanal y los días que te quedan. ¡Cada semana es una nueva oportu\u00ADnidad!',
     replayMessage: 'Aquí verás tu plan semanal y los días que te quedan.',
     data: TourData.plan,
-    messageWithData: 'Esta es tu rutina de la semana: sus entrenamientos y los días que te quedan. ¡Cada semana es una nueva oportunidad!',
+    messageWithData: 'Esta es tu rutina de la semana: sus entrena\u00ADmientos y los días que te quedan. ¡Cada semana es una nueva oportu\u00ADnidad!',
   ),
   TourStep(
     tab: 0,
     target: _navRoutines,
     goesToTab: 1,
     mood: MascotMood.explain,
-    title: 'Tus entrenamientos',
-    message: 'Toca «Rutinas» para ver dónde estarán tus entrenamientos.',
+    title: 'Tus entrena\u00ADmientos',
+    message: 'Toca «Rutinas» para ver dónde estarán tus entrena\u00ADmientos.',
     nextLabel: 'Ir a Rutinas',
   ),
   TourStep(
@@ -92,15 +95,15 @@ const welcomeTourSteps = <TourStep>[
     target: _routines,
     mood: MascotMood.explain,
     title: 'Rutinas',
-    message: 'Aquí verás tus entrenamientos con su día y su duración. Al abrir uno puedes empezarlo en vivo, con cronómetro y descansos, o registrarlo si ya lo hiciste.',
+    message: 'Aquí verás tus entrena\u00ADmientos con su día y su duración. Al abrir uno puedes empezarlo en vivo, con cronó\u00ADmetro y descansos, o regis\u00ADtrarlo si ya lo hiciste.',
     data: TourData.plan,
-    messageWithData: 'Cada entrenamiento muestra su día y su duración. Al abrirlo puedes empezarlo en vivo, con cronómetro y descansos, o registrarlo si ya lo hiciste.',
+    messageWithData: 'Cada entrena\u00ADmiento muestra su día y su duración. Al abrirlo puedes empezarlo en vivo, con cronó\u00ADmetro y descansos, o regis\u00ADtrarlo si ya lo hiciste.',
   ),
   TourStep(
     tab: 1,
     mood: MascotMood.motivate,
     title: 'Registra lo que realmente hiciste',
-    message: 'En cada ejercicio eliges una de estas opciones. Con tus registros, Kora podrá ajustar tu plan cuando corresponda.',
+    message: 'En cada ejercicio eliges una de estas opciones. Con tus registros, Kora podrá ajustar tu plan cuando corres\u00ADponda.',
     showsResultChoices: true,
   ),
   TourStep(
@@ -119,7 +122,7 @@ const welcomeTourSteps = <TourStep>[
     title: 'Semana a semana',
     message: 'Aquí verás qué parte de tu plan cumpliste cada semana y los ajustes que haga Kora.',
     data: TourData.metrics,
-    messageWithData: 'Este porcentaje es la parte de tu plan que cumpliste esa semana. Más abajo ves cómo vas semana a semana y los ajustes que hizo Kora.',
+    messageWithData: 'Este porcen\u00ADtaje es la parte de tu plan que cumpliste esa semana. Más abajo ves cómo vas semana a semana y los ajustes que hizo Kora.',
   ),
   TourStep(
     tab: 2,
@@ -134,8 +137,8 @@ const welcomeTourSteps = <TourStep>[
     tab: 3,
     target: _reminders,
     mood: MascotMood.explain,
-    title: 'Recordatorios',
-    message: 'Activa avisos para los días que tienes entrenamiento.',
+    title: 'Recorda\u00ADtorios',
+    message: 'Activa avisos para los días que tienes entrena\u00ADmiento.',
   ),
   TourStep(
     tab: 3,
