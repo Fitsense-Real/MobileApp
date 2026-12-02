@@ -1,12 +1,16 @@
-/// Publication settings passed at build time with `--dart-define`. None has
+/// Publication settings passed at build time with `--dart-define`. No URL has
 /// an invented default: a missing value means "not available yet".
 class AppLinks {
   AppLinks._();
 
-  /// Shows "Eliminar mi cuenta" in Perfil. Off until the backend's
-  /// `DELETE /users/me` is in service: the option must never look like it
-  /// works when it cannot complete a real request.
-  static const accountDeletionEnabled = bool.fromEnvironment('ACCOUNT_DELETION_ENABLED');
+  /// Shows «Eliminar mi cuenta y mis datos personales» in Perfil →
+  /// Participación y privacidad. On by default: the backend's
+  /// `DELETE /users/me` (Backend `generation`, V60) is the service behind it and
+  /// the published consent and privacy policy say the account can be deleted
+  /// from the app. `--dart-define=ACCOUNT_DELETION_ENABLED=false` hides it for a
+  /// build against a server without that endpoint; then the screen tells the
+  /// person to write to the study team instead.
+  static const accountDeletionEnabled = bool.fromEnvironment('ACCOUNT_DELETION_ENABLED', defaultValue: true);
 
   /// Public web page to request the deletion without the app (Google Play
   /// requirement). Built in the web stage; empty until it exists.

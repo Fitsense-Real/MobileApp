@@ -110,7 +110,9 @@ Future<({AccountBackend backend, FakeScheduler scheduler, ProviderContainer cont
   bool signedIn = true,
   List<Override> overrides = const [],
 }) async {
-  tester.view.physicalSize = const Size(390, 1200);
+  // Tall enough for the whole explanation (what is deleted and what is kept) with the
+  // wide test font: every control is on screen and is tapped as a person would.
+  tester.view.physicalSize = const Size(390, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);

@@ -53,9 +53,15 @@ del estudio, que se mantiene igual.
 
 ### Activación controlada
 
-La opción **solo aparece** con `--dart-define=ACCOUNT_DELETION_ENABLED=true`. Por defecto está oculta,
-para que no parezca funcionar mientras no exista el servicio. No se muestra un botón desactivado de
-«próximamente», el mismo motivo por el que se quitaron los accesos sociales.
+Desde la pantalla «Participación y privacidad» (02/12/2026) la opción **aparece por defecto**: el servicio
+`DELETE /users/me` existe en el Backend `generation` (V60) y el consentimiento y la política de privacidad
+publicados dicen que la cuenta se puede eliminar desde la app. Se entra por Perfil › Participación y
+privacidad › «Eliminar mi cuenta y mis datos personales».
+
+`--dart-define=ACCOUNT_DELETION_ENABLED=false` la oculta en una compilación contra un servidor que no tenga
+ese servicio. Entonces la pantalla no muestra ningún botón desactivado: indica que se escriba al equipo del
+estudio. Contra un servidor sin el servicio, la app recibe 405 y dice «todavía no está disponible en este
+servidor. No se eliminó nada».
 
 Enlaces opcionales:
 
