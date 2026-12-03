@@ -151,6 +151,14 @@ void main() {
     expect(find.descendant(of: withdrawal, matching: find.textContaining('No se te asignarán nuevos entrenamientos como parte de la investigación')), findsOneWidget);
     expect(find.descendant(of: withdrawal, matching: find.textContaining('según el consentimiento informado y la política de privacidad')), findsOneWidget);
     expect(find.descendant(of: withdrawal, matching: find.text('Participas en el estudio · código P-007.')), findsOneWidget);
+    // The backend's rules after a withdrawal (Backend #112): the account stays, no new plans, the current plan
+    // can be used personally, and what is recorded afterwards is not research participation.
+    expect(find.descendant(of: withdrawal, matching: find.text('Tu cuenta sigue activa y puedes consultar tu historial.')), findsOneWidget);
+    expect(find.descendant(of: withdrawal, matching: find.text('Kora no te preparará planes nuevos ni adaptaciones.')), findsOneWidget);
+    expect(find.descendant(of: withdrawal, matching: find.textContaining('Puedes seguir usando el plan que ya tienes para tu uso personal')), findsOneWidget);
+    expect(find.descendant(of: withdrawal, matching: find.textContaining('no cuenta como participación en la investigación')), findsOneWidget);
+    expect(find.descendant(of: withdrawal, matching: find.textContaining('Retirarte no borra tus datos')), findsOneWidget);
+    expect(find.textContaining(RegExp('anonim|anónim', caseSensitive: false)), findsNothing, reason: 'P-xxx is pseudonymous: nothing is promised as anonymous');
     expect(find.descendant(of: deletion, matching: find.text('Eliminar mi cuenta y mis datos personales')), findsWidgets);
     expect(find.text('Leer el consentimiento informado'), findsOneWidget);
     expect(find.text('Leer la política de privacidad'), findsOneWidget);
@@ -164,6 +172,7 @@ void main() {
       expect(find.byKey(const Key('withdrawal-done')), findsOneWidget);
       expect(find.textContaining('El servidor registró tu retirada el 27/11/2026'), findsOneWidget);
       expect(find.textContaining('No se borró ningún dato'), findsOneWidget);
+      expect(find.textContaining('Puedes seguir usando tu plan actual para tu uso personal, fuera de la investigación'), findsOneWidget);
       expect(find.text('Te retiraste del estudio el 27/11/2026.'), findsOneWidget);
       expect(withdrawButton, findsNothing, reason: 'nothing to withdraw from any more');
       final user = r.container.read(authViewModelProvider).user;
@@ -284,6 +293,8 @@ void main() {
       expect(find.text('Qué queda'), findsOneWidget);
       expect(find.textContaining('sin tu correo, tu nombre ni tu código de participante'), findsOneWidget);
       expect(find.textContaining('Retirarte del estudio es distinto'), findsOneWidget);
+      expect(find.textContaining(RegExp('anonim|anónim', caseSensitive: false)), findsNothing, reason: 'no promise of anonymization');
+      expect(find.textContaining('P-'), findsNothing, reason: 'no option to keep the history under P-xxx');
     });
 
     testWidgets('8. withdraw first, delete later: both requests, in that order', (tester) async {

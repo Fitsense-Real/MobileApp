@@ -43,8 +43,9 @@ class _ParticipationPrivacyPageState extends ConsumerState<ParticipationPrivacyP
         title: const Text('¿Retirarte del estudio?'),
         content: const SingleChildScrollView(
           child: Text(
-            'Dejarás de participar en el estudio y no se te asignarán nuevos entrenamientos como parte de la investigación. '
-            'Tu cuenta sigue activa y tus datos no se borran.',
+            'Dejarás de participar en el estudio: Kora no te preparará planes nuevos ni adaptaciones. '
+            'Tu cuenta sigue activa y tus datos no se borran. Puedes seguir usando el plan que ya tienes para tu uso personal; '
+            'lo que registres después no cuenta como participación en la investigación.',
           ),
         ),
         actions: [
@@ -140,7 +141,10 @@ class _ParticipationPrivacyPageState extends ConsumerState<ParticipationPrivacyP
             style: _body,
           ),
           const SizedBox(height: 10),
-          _point('Tu cuenta sigue activa: podrás consultar tu historial y el plan de la semana en curso.'),
+          // The backend's rules after a withdrawal (Backend #112, 10_RETIRADA_PRIVACIDAD_ELIMINACION_WEB §5).
+          _point('Tu cuenta sigue activa y puedes consultar tu historial.'),
+          _point('Kora no te preparará planes nuevos ni adaptaciones.'),
+          _point('Puedes seguir usando el plan que ya tienes para tu uso personal. Lo que registres después de retirarte no cuenta como participación en la investigación.'),
           _point('Retirarte no borra tus datos. Para eso está «Eliminar mi cuenta y mis datos personales», más abajo.'),
           if (withdrawal.status == WithdrawalStatus.done && withdrawnAt != null) ...[
             const SizedBox(height: 8),
@@ -148,7 +152,8 @@ class _ParticipationPrivacyPageState extends ConsumerState<ParticipationPrivacyP
               key: const Key('withdrawal-done'),
               icon: Icons.check_circle_outline,
               text:
-                  'El servidor registró tu retirada el ${_date(withdrawnAt)}. Kora ya no te preparará entrena\u00ADmientos nuevos. '
+                  'El servidor registró tu retirada el ${_date(withdrawnAt)}. Kora ya no te preparará planes nuevos. '
+                  'Puedes seguir usando tu plan actual para tu uso personal, fuera de la investigación. '
                   'No se borró ningún dato: si también quieres eliminarlos, puedes hacerlo abajo.',
             ),
           ],

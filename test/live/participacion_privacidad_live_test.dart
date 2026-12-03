@@ -10,7 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fitsense_mobile/core/api/api_error.dart';
+import 'package:fitsense_mobile/core/api/api_error.dart' show ApiException;
 import 'package:fitsense_mobile/core/providers/dio_provider.dart';
 import 'package:fitsense_mobile/features/account/presentation/account_deletion_controller.dart';
 import 'package:fitsense_mobile/features/account/presentation/study_withdrawal_controller.dart';
@@ -23,6 +23,8 @@ import 'package:fitsense_mobile/features/consents/domain/legal_documents.dart';
 import 'package:fitsense_mobile/features/plans/domain/plan_eligibility.dart';
 import 'package:fitsense_mobile/features/reminders/presentation/reminders_controller.dart';
 import 'package:fitsense_mobile/features/welcome/data/plan_generation_repository.dart';
+import 'package:fitsense_mobile/features/welcome/domain/generation_operation.dart';
+import 'package:fitsense_mobile/features/workouts/data/workout_repository.dart';
 import '../account_deletion_test.dart' show FakeScheduler;
 import '../support/welcome_fakes.dart';
 
@@ -86,6 +88,15 @@ void main() {
       'equipmentCodes': ['body weight'], 'blockedExerciseIds': [],
     });
     log('Perfil completo creado para ${ana.email} (antes de retirarse)');
+    // A published plan before withdrawing (rule engine, AI off): the plan the person may keep using.
+    final generations = PlanGenerationRepository(plain(ana.jwt));
+    var op = await generations.start();
+    for (var i = 0; i < 120 && !op.isTerminal; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      op = (await generations.find(op.id))!;
+    }
+    log('Plan publicado antes de retirarse: operación ${op.status.name}');
+    expect(op.status, GenerationStatus.completed);
     final app = appFor(ana);
     addTearDown(app.dispose);
     sent.clear();
@@ -106,16 +117,30 @@ void main() {
     log('A4 GET /users/me/consents → STUDY_PARTICIPATION ${study.version} withdrawnAt=${study.withdrawnAt}; '
         'condiciones y privacidad siguen aceptadas: ${consents.accepted(ConsentType.termsOfService) != null && consents.accepted(ConsentType.privacyPolicy) != null}');
     expect(study.withdrawnAt, isNotNull);
+    // A generation request after the withdrawal never produces a new plan: either the backend refuses it
+    // (422 PARTICIPACION_NO_VIGENTE, no plan this week) or it answers the operation that already exists.
+    final plansBefore = ((await plain(ana.jwt).get('/users/me/plans')).data as List).length;
     try {
-      await PlanGenerationRepository(plain(ana.jwt)).start();
-      fail('a withdrawn person got a generation');
-    } on Object catch (e) {
-      final code = e is DioException ? '${e.response?.statusCode} ${e.response?.data is Map ? (e.response!.data as Map)['details'] : ''}' : apiError(e);
-      log('A5 POST /users/me/plan/generation tras la retirada → rechazada ($code)');
+      final again = await PlanGenerationRepository(plain(ana.jwt)).start();
+      log('A5 POST /users/me/plan/generation tras la retirada → ${again.status.name}, operación ${again.id == op.id ? 'LA MISMA de antes (respuesta idempotente)' : 'NUEVA ${again.id}'}');
+      expect(again.id, op.id, reason: 'no new generation after the withdrawal');
+    } on DioException catch (e) {
+      log('A5 POST /users/me/plan/generation tras la retirada → rechazada (${e.response?.statusCode} ${(e.response?.data as Map?)?['details']})');
+      expect(e.response?.statusCode, 422);
     }
+    final plansAfter = ((await plain(ana.jwt).get('/users/me/plans')).data as List).length;
+    log('A5b Planes de la cuenta antes y después de esa petición: $plansBefore → $plansAfter');
+    expect(plansAfter, plansBefore, reason: 'no new plan after the withdrawal');
     for (final path in ['/users/me/plans', '/users/me/metrics/weekly']) {
       log('A6 GET $path tras la retirada → ${await status(path, ana.jwt)} (los datos siguen ahí)');
     }
+    // Personal use of the plan already published (Backend #112 §5): allowed, outside the research.
+    final plan = (await plain(ana.jwt).get('/users/me/plan/current')).data as Map;
+    final workouts = (plan['workouts'] as List).cast<Map>();
+    log('A7 GET /users/me/plan/current tras la retirada → 200, plan ${plan['planId']} con ${workouts.length} entrenamientos');
+    final session = await WorkoutRepository(plain(ana.jwt)).start(workouts.first['plannedWorkoutId'] as Object);
+    log('A8 POST /workouts/${workouts.first['plannedWorkoutId']}/start tras la retirada → sesión ${session['sessionId'] ?? session['id']} '
+        '(uso personal permitido; el Backend no la cuenta para la investigación)');
 
     // B · deletion from the existing flow, first with a wrong password.
     final deletion = app.read(accountDeletionProvider.notifier);

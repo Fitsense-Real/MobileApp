@@ -145,7 +145,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(16)),
         child: const Text(
-          'Retirarte del estudio es distinto: dejas de participar y conservas tu cuenta. Está en Perfil → Participación y privacidad.',
+          'Retirarte del estudio es distinto: dejas de participar y conservas tu cuenta. Está en Perfil › Participación y privacidad.',
           style: TextStyle(color: Kora.forest, height: 1.4),
         ),
       ),

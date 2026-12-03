@@ -27,7 +27,7 @@ desplegado. No se desplegó nada, por orden expresa. Este documento recoge lo ne
 flutter build appbundle --release \
   --dart-define=API_BASE_URL=https://api.TU-DOMINIO/api/v1 \
   --dart-define=ACCOUNT_DELETION_ENABLED=true \
-  --dart-define=ACCOUNT_DELETION_WEB_URL=https://TU-DOMINIO/eliminar-cuenta \
+  --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
   --dart-define=PRIVACY_POLICY_URL=https://TU-DOMINIO/privacidad \
   -Pkora.applicationId=pe.fit.kora
 ```

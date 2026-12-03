@@ -63,13 +63,35 @@ ese servicio. Entonces la pantalla no muestra ningún botón desactivado: indica
 estudio. Contra un servidor sin el servicio, la app recibe 405 y dice «todavía no está disponible en este
 servidor. No se eliminó nada».
 
-Enlaces opcionales:
+### Parámetros de la versión para Google Play (03/12/2026)
 
-- `--dart-define=ACCOUNT_DELETION_WEB_URL=https://...`: página pública de eliminación (etapa web; no se
-  inventó la URL);
-- `--dart-define=PRIVACY_POLICY_URL=https://...`: política de privacidad.
+| Parámetro | Valor | Quién lo exige |
+|---|---|---|
+| `ACCOUNT_DELETION_ENABLED` | `true` | Gradle bloquea el AAB si no vale `true` |
+| `ACCOUNT_DELETION_WEB_URL` | `https://koralabs.fit/eliminar-cuenta.html` | Gradle exige `https://`. Es la ruta definitiva acordada con la Landing (Backend #112): **con `.html`**, porque `/eliminar-cuenta` da 404 (Vercel sin `cleanUrls`) |
+| `PRIVACY_POLICY_URL` | `https://koralabs.fit/privacidad.html` | Gradle exige `https://`. Publicada (200) |
+| `API_BASE_URL` | `https://<backend de producción>/api/v1` | `ApiConfig` (app) y Gradle: obligatoria en release, solo `https`, **nunca** `localhost`, el emulador ni una red privada |
 
-El **AAB para Play se bloquea** si falta cualquiera de los tres. Así no puede salir una versión
+```bash
+flutter build appbundle --release \
+  --dart-define=API_BASE_URL=https://<backend de producción>/api/v1 \
+  --dart-define=ACCOUNT_DELETION_ENABLED=true \
+  --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
+  --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
+```
+
+**Comprobación sin compilar ni publicar:** `tool/release/verificar_parametros_play.sh`, que ejecuta
+`test/release_config_test.dart` con esos valores. Comprueba:
+
+- que Flutter entrega los valores a la app;
+- que «Eliminar mi cuenta y mis datos personales» se ve en «Participación y privacidad»;
+- que la página de eliminación ofrece la web y la política, con sesión o sin ella;
+- que un backend `localhost` se rechaza.
+
+Además avisa si alguna de las dos páginas todavía no está publicada. Con `KORA_API_BASE_URL=…` comprueba también
+la URL del backend.
+
+El **AAB para Play se bloquea** si falta cualquiera de estos parámetros. Así no puede salir una versión
 publicable sin una eliminación que funcione.
 
 ## Pruebas
