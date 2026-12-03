@@ -14,8 +14,13 @@ class AppRoutes {
   static const dashboard = "/dashboard";
   static const accountSetup = "/account-setup";
 
-  /// Perfil → Cuenta → Eliminar mi cuenta (only with ACCOUNT_DELETION_ENABLED).
+  /// Perfil → Participación y privacidad → Eliminar mi cuenta y mis datos
+  /// personales (hidden with ACCOUNT_DELETION_ENABLED=false).
   static const deleteAccount = "/cuenta/eliminar";
+
+  /// Perfil → Participación y privacidad: withdrawing from the study and
+  /// deleting the account, as two separate decisions.
+  static const participationPrivacy = "/cuenta/participacion-y-privacidad";
 
   /// Acceptance of newly published terms / privacy policy (backend V63).
   static const consents = "/consentimientos";

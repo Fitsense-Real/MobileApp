@@ -53,17 +53,45 @@ del estudio, que se mantiene igual.
 
 ### Activación controlada
 
-La opción **solo aparece** con `--dart-define=ACCOUNT_DELETION_ENABLED=true`. Por defecto está oculta,
-para que no parezca funcionar mientras no exista el servicio. No se muestra un botón desactivado de
-«próximamente», el mismo motivo por el que se quitaron los accesos sociales.
+Desde la pantalla «Participación y privacidad» (02/12/2026) la opción **aparece por defecto**: el servicio
+`DELETE /users/me` existe en el Backend `generation` (V60) y el consentimiento y la política de privacidad
+publicados dicen que la cuenta se puede eliminar desde la app. Se entra por Perfil › Participación y
+privacidad › «Eliminar mi cuenta y mis datos personales».
 
-Enlaces opcionales:
+`--dart-define=ACCOUNT_DELETION_ENABLED=false` la oculta en una compilación contra un servidor que no tenga
+ese servicio. Entonces la pantalla no muestra ningún botón desactivado: indica que se escriba al equipo del
+estudio. Contra un servidor sin el servicio, la app recibe 405 y dice «todavía no está disponible en este
+servidor. No se eliminó nada».
 
-- `--dart-define=ACCOUNT_DELETION_WEB_URL=https://...`: página pública de eliminación (etapa web; no se
-  inventó la URL);
-- `--dart-define=PRIVACY_POLICY_URL=https://...`: política de privacidad.
+### Parámetros de la versión para Google Play (03/12/2026)
 
-El **AAB para Play se bloquea** si falta cualquiera de los tres. Así no puede salir una versión
+| Parámetro | Valor | Quién lo exige |
+|---|---|---|
+| `ACCOUNT_DELETION_ENABLED` | `true` | Gradle bloquea el AAB si no vale `true` |
+| `ACCOUNT_DELETION_WEB_URL` | `https://koralabs.fit/eliminar-cuenta.html` | Gradle exige `https://`. Es la ruta definitiva acordada con la Landing (Backend #112): **con `.html`**, porque `/eliminar-cuenta` da 404 (Vercel sin `cleanUrls`) |
+| `PRIVACY_POLICY_URL` | `https://koralabs.fit/privacidad.html` | Gradle exige `https://`. Publicada (200) |
+| `API_BASE_URL` | `https://<backend de producción>/api/v1` | `ApiConfig` (app) y Gradle: obligatoria en release, solo `https`, **nunca** `localhost`, el emulador ni una red privada |
+
+```bash
+flutter build appbundle --release \
+  --dart-define=API_BASE_URL=https://<backend de producción>/api/v1 \
+  --dart-define=ACCOUNT_DELETION_ENABLED=true \
+  --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
+  --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
+```
+
+**Comprobación sin compilar ni publicar:** `tool/release/verificar_parametros_play.sh`, que ejecuta
+`test/release_config_test.dart` con esos valores. Comprueba:
+
+- que Flutter entrega los valores a la app;
+- que «Eliminar mi cuenta y mis datos personales» se ve en «Participación y privacidad»;
+- que la página de eliminación ofrece la web y la política, con sesión o sin ella;
+- que un backend `localhost` se rechaza.
+
+Además avisa si alguna de las dos páginas todavía no está publicada. Con `KORA_API_BASE_URL=…` comprueba también
+la URL del backend.
+
+El **AAB para Play se bloquea** si falta cualquiera de estos parámetros. Así no puede salir una versión
 publicable sin una eliminación que funcione.
 
 ## Pruebas

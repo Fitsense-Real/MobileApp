@@ -4,8 +4,8 @@
 #
 # Uso (desde la raíz del repositorio, en tu computadora):
 #   KORA_API_BASE_URL=https://api.ejemplo.pe/api/v1 \
-#   KORA_ACCOUNT_DELETION_WEB_URL=https://ejemplo.pe/eliminar-cuenta \
-#   KORA_PRIVACY_POLICY_URL=https://ejemplo.pe/privacidad \
+#   KORA_ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
+#   KORA_PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html \
 #   FIREBASE_APP_ID=1:000000000000:android:0000000000000000 \
 #   KORA_TESTER_GROUPS=evaluadores \
 #   tool/beta/distribuir_beta.sh notas.txt

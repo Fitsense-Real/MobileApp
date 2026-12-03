@@ -18,7 +18,6 @@ import '../../../pain/presentation/pain_safety_notices.dart';
 import '../../../welcome/presentation/welcome_routes.dart';
 import '../dashboard_tour_targets.dart';
 import '../../../../app/router/app_routes.dart';
-import '../../../../core/config/app_links.dart';
 import '../../../consents/data/consents_repository.dart';
 import '../../../../core/config/study_config.dart';
 import '../../../help/presentation/help_sheet.dart';
@@ -1380,14 +1379,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     if (user.withdrawnAt != null) {
       return Text('Te retiraste del estudio el ${displayDate(user.withdrawnAt!.toIso8601String())}.', style: const TextStyle(color: Kora.muted));
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Participas en el estudio${user.participantCode == null ? '' : ' · código ${user.participantCode}'}.'),
-      TextButton(
-        onPressed: () => withdraw(context),
-        style: TextButton.styleFrom(foregroundColor: Colors.redAccent, padding: EdgeInsets.zero),
-        child: const Text('Retirarme del estudio'),
-      ),
-    ]);
+    return Text('Participas en el estudio${user.participantCode == null ? '' : ' · código ${user.participantCode}'}.');
   });
 
   /// What the backend has recorded for this person (`GET /users/me/consents`),
@@ -1436,27 +1428,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ]),
     );
   });
-
-  Future<void> withdraw(BuildContext sheetContext) async {
-    final confirmed = await showDialog<bool>(
-      context: sheetContext,
-      builder: (context) => AlertDialog(
-        title: const Text('Retirarme del estudio'),
-        content: const Text('Dejarás de participar en el estudio. Los datos que ya registraste no se borran. '
-            'Desde ese momento Kora no prepara rutinas nuevas: podrás consultar tu historial y el plan de la semana en curso.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Retirarme')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    try {
-      await ref.read(authViewModelProvider.notifier).withdrawFromStudy();
-    } catch (e) {
-      if (mounted) showInfo('Retirarme del estudio', apiError(e));
-    }
-  }
 
   Future<void> logout() async {
     try {
@@ -1556,26 +1527,30 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         const SizedBox(height: 20),
                         studyStatus(),
                         consentsSummary(),
-                        // Deleting the account is not withdrawing from the study: it has
-                        // its own screen, and only appears when the backend service exists.
-                        if (AppLinks.accountDeletionEnabled) ...[
-                          const SizedBox(height: 12),
-                          const Divider(),
-                          TextButton.icon(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              context.push(AppRoutes.deleteAccount);
-                            },
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('Eliminar mi cuenta'),
-                            style: TextButton.styleFrom(foregroundColor: Colors.red.shade800, padding: EdgeInsets.zero),
-                          ),
-                        ],
+                        // Withdrawing from the study and deleting the account are two
+                        // different decisions, both in «Participación y privacidad».
+                        const SizedBox(height: 12),
+                        const Divider(),
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            context.push(AppRoutes.participationPrivacy);
+                          },
+                          icon: const Icon(Icons.privacy_tip_outlined),
+                          label: const Text('Participación y privacidad'),
+                          style: TextButton.styleFrom(foregroundColor: Kora.forest, padding: EdgeInsets.zero),
+                        ),
                       ],
                     ),
                   ),
                 ),
               ),
+            ),
+            const Divider(height: 1),
+            menuRow(
+              Icons.privacy_tip_outlined,
+              'Participación y privacidad',
+              () => context.push(AppRoutes.participationPrivacy),
             ),
             const Divider(height: 1),
             menuRow(
