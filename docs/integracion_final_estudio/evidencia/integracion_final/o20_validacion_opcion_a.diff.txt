@@ -1,0 +1,11 @@
+56c56
+<   final email = 'o20val-$tag-${DateTime.now().microsecondsSinceEpoch}@e2e.local';
+---
+>   final email = 'audit-o20val-$tag-${DateTime.now().microsecondsSinceEpoch}@audit.local';
+58c58,61
+<   await anon.post('/auth/register', data: {'email': email, 'password': password, 'firstName': 'Sintetico', 'timezone': 'America/Lima', 'acceptsStudyParticipation': true});
+---
+>   // Opción A (copia temporal de la integración final): se registra como la app, con las versiones publicadas.
+>   final docs = {for (final d in (await anon.get('/legal-documents')).data['documents'] as List) d['type']: d['version']};
+>   await anon.post('/auth/register', data: {'email': email, 'password': password, 'firstName': 'Sintetico', 'timezone': 'America/Lima', 'acceptsStudyParticipation': true,
+>       'acceptedTermsVersion': docs['TERMS_OF_SERVICE'], 'acceptedPrivacyVersion': docs['PRIVACY_POLICY'], 'acceptedStudyConsentVersion': docs['STUDY_PARTICIPATION']});

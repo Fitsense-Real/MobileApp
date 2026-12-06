@@ -1,0 +1,48 @@
+#!/bin/bash
+# Integracion final de Mobile contra un Backend LOCAL. Uso: fase_a.sh <etiqueta> <carpeta del Backend compilado> [expect: si|no]
+# Base PostgreSQL NUEVA y aislada (kora_final_<etiqueta>), Neon bloqueado en /etc/hosts, sin DB_PASSWORD, documentos SINTETICOS,
+# IA apagada (motor de reglas), push apagado, correo dev-log. Solo cuentas @audit.local. La clave, solo por variable de entorno.
+set -u
+TAG=$1; BE=$2; EXPECT=${3:-no}
+S=${ARNES}
+OUT=$S/final_$TAG; mkdir -p $OUT; EV=$OUT/evidencia.txt; : > $EV
+API=http://localhost:8080/api/v1
+getent hosts ep-dark-brook-b4emftmn-pooler.c-6.us-east-2.aws.neon.tech | grep -q '^0.0.0.0' || { echo "Neon NO bloqueado: aborto"; exit 1; }
+pkill -f '[f]itsense-backend-0.0.1-SNAPSHOT.jar'; sleep 2
+su postgres -c "dropdb --if-exists kora_final_$TAG && createdb kora_final_$TAG"
+pgrep -f servidor_https.py >/dev/null || (cd $S/docs_sinteticos && nohup python3 servidor_https.py > $S/https_final.log 2>&1 &)
+(BACKEND_DIR=$BE DB=kora_final_$TAG nohup $S/backend_final.sh T-QA-3 si > $OUT/backend.log 2>&1 &)
+for i in $(seq 1 90); do curl -sf $API/legal-documents >/dev/null && break; sleep 2; done
+curl -sf $API/legal-documents >/dev/null || { echo "Backend no arranco"; tail -30 $OUT/backend.log; exit 1; }
+{ echo "# Integracion final · $TAG · Backend $(git -C $BE rev-parse HEAD) ($(git -C $BE log -1 --format=%s | cut -c1-90))"
+  echo "# Mobile $(git -C /home/user/MobileApp rev-parse HEAD) · base kora_final_$TAG (local, aislada) · $(date -u +%FT%TZ)"
+  grep -o "FLYWAY[^\"]*\|Started [A-Za-z]* in [0-9.]* seconds" $OUT/backend.log | head -3; } >> $EV
+export PATH=/opt/flutter/bin:$PATH KORA_LIVE_API_BASE_URL=$API KORA_LIVE_PASSWORD=$AUDIT_PASSWORD
+cd /home/user/MobileApp
+run() { local name=$1; shift; echo "== $name" >> $EV; env "$@" flutter test --reporter expanded "test/live/$name.dart" 2>&1 | grep -E "^(CONTRATO|FINAL|COMPLETA|PARCIAL|REPORTE|O20|PUSH|DOLOR|FCM)|\+[0-9]+.*:|Expected|Actual|Which|Error" | grep -v "^\s*$" | sed 's/[0-9][0-9]:[0-9][0-9] +/+/' | tail -60 >> $EV; }
+cp $S/integracion_final_live_test.dart test/live/
+run consentimientos_live_test KORA_LIVE_DOCS=si
+run integracion_final_live_test KORA_BACKEND_LOG=$OUT/backend.log KORA_EXPECT_NO_ID=$EXPECT KORA_EXPECT_SINGLE_CODE=$EXPECT
+A1=$(python3 $S/cuenta_con_plan.py $API | awk '{print $1}'); sleep 1; A2=$(python3 $S/cuenta_con_plan.py $API | awk '{print $1}')
+echo "cuentas con plan: 2 (motor de reglas)" >> $EV
+run timed_exercise_live_test KORA_LIVE_EMAIL_A=$A2
+run pain_o20_live_test KORA_LIVE_EMAIL_A=$A1
+cp $S/zz_o20_validacion_opcion_a_live_test.dart test/live/
+run zz_o20_validacion_opcion_a_live_test
+P1=$(python3 $S/cuenta_perfil_sin_plan.py $API); sleep 1; P2=$(python3 $S/cuenta_perfil_sin_plan.py $API); sleep 1; P3=$(python3 $S/cuenta_perfil_sin_plan.py $API)
+P1=$(echo "$P1" | grep -o 'audit-[^ ]*@audit.local' | head -1); P2=$(echo "$P2" | grep -o 'audit-[^ ]*@audit.local' | head -1); P3=$(echo "$P3" | grep -o 'audit-[^ ]*@audit.local' | head -1)
+run push_backend_live_test KORA_LIVE_EMAIL_A=$P1 KORA_LIVE_EMAIL_B=$P2 KORA_LIVE_FID=fid-sintetico-a-$TAG
+P4=$(python3 $S/cuenta_perfil_sin_plan.py $API | grep -o 'audit-[^ ]*@audit.local' | head -1); sleep 1; P5=$(python3 $S/cuenta_perfil_sin_plan.py $API | grep -o 'audit-[^ ]*@audit.local' | head -1); sleep 1; P6=$(python3 $S/cuenta_perfil_sin_plan.py $API | grep -o 'audit-[^ ]*@audit.local' | head -1)
+run push_generation_live_test KORA_LIVE_EMAIL_A=$P4 KORA_LIVE_EMAIL_B=$P5 KORA_LIVE_EMAIL_C=$P6 KORA_LIVE_FID_A=fid-sintetico-gen-a-$TAG KORA_LIVE_FID_B=fid-sintetico-gen-b-$TAG KORA_LIVE_FID_C=fid-sintetico-gen-c-$TAG
+rm -f test/live/integracion_final_live_test.dart test/live/zz_o20_validacion_opcion_a_live_test.dart
+# 429 y CORS: claves incorrectas repetidas desde el origen de la app web
+echo "== 429 inicio de sesion desde el origen web (http://localhost:5050)" >> $EV
+L=$(python3 $S/cuenta_perfil_sin_plan.py $API | grep -o 'audit-[^ ]*@audit.local' | head -1)
+for i in $(seq 1 30); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://localhost:5050' -H 'Content-Type: application/json' -d "{\"email\":\"$L\",\"password\":\"incorrecta-$i\"}" $API/auth/login)
+  [ "$code" = 429 ] && { echo "429 tras $i intentos" >> $EV; break; }
+done
+curl -s -D - -o $OUT/429.json -H 'Origin: http://localhost:5050' -H 'Content-Type: application/json' -d "{\"email\":\"$L\",\"password\":\"incorrecta\"}" $API/auth/login | grep -iE "^HTTP|retry-after|access-control-(allow-origin|expose-headers)" | tr -d '\r' >> $EV
+python3 -c "import json;d=json.load(open('$OUT/429.json'));print('cuerpo:', d.get('status'), d.get('details'), '«'+d.get('message','')[:110]+'»')" >> $EV
+echo "fin $(date -u +%T)" >> $EV
+echo "$A1 $A2 $P1 $P2 $L" > $OUT/cuentas.txt

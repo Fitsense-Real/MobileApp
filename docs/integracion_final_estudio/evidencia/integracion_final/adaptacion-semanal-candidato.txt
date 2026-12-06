@@ -1,0 +1,16 @@
+# Adaptacion · Backend c8e1f0b3 · base kora_final_adapta · 2026-11-28T21:34:30Z
+FINAL prepare sesión 1 → 100.0 % COMPLETED
+FINAL prepare sesión 2 → 12.5 % PARTIAL
+FINAL prepare persona retirada con plan 2
+FINAL prepare plan 1 semana 2026-11-30: 2 sesiones registradas
+00:08 +1 ~11: All tests passed!
+Backend reiniciado con reloj Started FitsenseApplication in 108.847 seconds · fecha del proceso: lunes 07/12 07:29 UTC
+00:30 +0 ~11 -1: adaptación semanal (reloj del Backend adelantado) adapt: tras el cierre semanal real, el plan nuevo, la adaptación y la adherencia se leen en la app (P2) [E]
+00:30 +0 ~11 -1: Some tests failed.
+fin
+--- segundo reinicio: reloj del Backend lunes 07/12 07:57 UTC (02:57 en Lima); cierre semanal a las 03:00 de Lima
+FINAL adapt historial: [3(2026-12-07), 1(2026-11-30)]; actual 3 semana 2026-12-07
+FINAL adapt adaptación: {"attemptId":1,"weekStartDate":"2026-12-07","resultingPlanId":3,"resultado":"CONSERVACION_DELIBERADA","estado":"SIN_EFECTO","decision":"ADAPT_LOCALIZED","llamadasIa":0,"motivos":[],"sesiones":[{"origenPlannedWorkoutId":2,"intervencion":"CAUSA_NO_REGISTRADA","resultado":"SIN_EFECTO"}],"estadoPublicacion":"PUBLICADO","motivoCodigo":null,"motivoTexto":null,"codigos":[],"sesionAfectada":null,"restricciones":[]}
+FINAL adapt métrica semanal: {"weeklyMetricId":1,"planId":1,"weekNumber":1,"weekStartDate":"2026-11-30","weekEndDate":"2026-12-06","hasActivePlan":true,"scheduledWorkouts":3,"validWorkouts":1,"completedWorkouts":1,"skippedWorkouts":1,"assignedExercises":24,"completedExercises":9,"weightedAdherencePct":37.5,"frequencyAdherencePct":33.33,"workoutAdherencePct":33.33,"exerciseAdherencePct":37.5,"plannedWeekVolume":373,"executedVolume":149,"totalTrainingMinutes":60,"averageSessionRpe":6.0,"averageSatisfaction":null,"consecutiveSkips":2,"daysSinceLastWorkout":8,"dominantSkipReason":null,"riskScore"
+FINAL adapt persona retirada: 1 plan(es) tras el cierre semanal (no recibe el plan siguiente)
+01:15 +1 ~11: All tests passed!
