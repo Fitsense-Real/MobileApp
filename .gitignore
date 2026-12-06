@@ -56,3 +56,9 @@ app.*.map.json
 firebase-debug.log
 firebase-debug.*.log
 ui-debug.log
+
+# Local residues that must never be versioned (cleanup of develop, 06/12/2026):
+# Gradle reports and outputs under android/build, and the IDE's local settings
+# (they pointed to a developer-local Flutter SDK).
+/android/build/
+.vscode/settings.json
