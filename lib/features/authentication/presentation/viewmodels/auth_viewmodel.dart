@@ -6,8 +6,11 @@ import '../../domain/usecases/login_use_case.dart';
 import '../../domain/usecases/logout_use_case.dart';
 import '../../domain/usecases/register_use_case.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../reminders/presentation/reminders_controller.dart';
 import '../providers/auth_provider.dart';
 import '../state/auth_state.dart';
+import '../../../push/presentation/push_controller.dart';
+import '../../../../core/api/api_error.dart';
 
 class AuthViewModel extends Notifier<AuthState> {
   late final LoginUseCase _loginUseCase;
@@ -69,6 +72,9 @@ class AuthViewModel extends Notifier<AuthState> {
     required String password,
     String timezone = 'America/Lima',
     bool acceptsStudyParticipation = false,
+    String? acceptedTermsVersion,
+    String? acceptedPrivacyVersion,
+    String? acceptedStudyConsentVersion,
   }) async {
     state = state.copyWith(
       isLoading: true,
@@ -83,6 +89,9 @@ class AuthViewModel extends Notifier<AuthState> {
         password: password,
         timezone: timezone,
         acceptsStudyParticipation: acceptsStudyParticipation,
+        acceptedTermsVersion: acceptedTermsVersion,
+        acceptedPrivacyVersion: acceptedPrivacyVersion,
+        acceptedStudyConsentVersion: acceptedStudyConsentVersion,
       );
 
       state = AuthState(user: user);
@@ -91,6 +100,7 @@ class AuthViewModel extends Notifier<AuthState> {
       state = state.copyWith(
         isLoading: false,
         errorMessage: e.toString().replaceFirst('Exception: ', ''),
+        errorCode: apiErrorCode(e),
       );
 
       return false;
@@ -98,6 +108,15 @@ class AuthViewModel extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // Reminders belong to this account: never notify after logging out.
+    try {
+      await ref.read(reminderSchedulerProvider).cancelAll();
+    } catch (_) {}
+    // Push notifications too: unlink this phone's Firebase Installation ID
+    // while the JWT can still authenticate the DELETE, then unregister from FCM.
+    try {
+      await ref.read(pushControllerProvider).beforeLogout();
+    } catch (_) {}
     await _logoutUseCase();
 
     state = const AuthState();

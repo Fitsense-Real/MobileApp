@@ -1,0 +1,32 @@
+#!/bin/bash
+# Backend LOCAL (BACKEND_DIR) para la integracion final: base aislada (DB, por omision kora_final), Neon bloqueado, IA y push apagados.
+# exigencia de consentimientos FORZADA (solo aqui) y documentos SINTETICOS (approval-reference dice que no es real).
+# Uso: backend_41c.sh [version_terminos] [documentos: si|no] [registros_por_ip]
+T=${1:-T-QA-1}; DOCS=${2:-si}; REG=${3:-300}
+cd ${BACKEND_DIR:?BACKEND_DIR}
+unset DB_PASSWORD SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME FITSENSE_FIREBASE_CREDENTIALS_BASE64 FITSENSE_FIREBASE_CREDENTIALS_FILE HTTPS_PROXY HTTP_PROXY https_proxy http_proxy JAVA_TOOL_OPTIONS REPLICATE_API_TOKEN FITSENSE_AI_ENABLED _JAVA_OPTIONS
+D=()
+if [ "$DOCS" = si ]; then
+ i=0
+ for spec in "TERMS_OF_SERVICE|$T|[SINTETICO] Condiciones de uso|https://localhost:8443/terminos-$T.txt" \
+             "PRIVACY_POLICY|P-QA-1|[SINTETICO] Politica de privacidad|https://localhost:8443/privacidad-P-QA-1.txt" \
+             "STUDY_PARTICIPATION|C-QA-1|[SINTETICO] Consentimiento informado|https://localhost:8443/consentimiento-C-QA-1.txt"; do
+  IFS='|' read ty ve ti ur <<< "$spec"
+  D+=("--fitsense.legal-documents.items[$i].type=$ty" "--fitsense.legal-documents.items[$i].version=$ve" "--fitsense.legal-documents.items[$i].title=$ti"
+      "--fitsense.legal-documents.items[$i].url=$ur" "--fitsense.legal-documents.items[$i].status=PUBLISHED" "--fitsense.legal-documents.items[$i].effective-from=2026-11-01"
+      "--fitsense.legal-documents.items[$i].approval-reference=PRUEBA-LOCAL-SINTETICA (no es una aprobacion real)")
+  i=$((i+1))
+ done
+ D+=("--fitsense.consent.enforce-on-signup=true")
+fi
+if [ "${IA_SIMULADA:-no}" = si ]; then PERFIL=default; ENTREGA=none; AI="--fitsense.ai.enabled=true --fitsense.ai.api-token=token-de-un-proveedor-SIMULADO-local --fitsense.ai.base-url=http://localhost:9999/v1/predictions"; else PERFIL=local-dev; ENTREGA=dev-log; AI="--fitsense.ai.enabled=false --fitsense.ai.api-token="; fi
+PRE=(); if [ -n "${FT:-}" ]; then export FAKETIME_DONT_FAKE_MONOTONIC=1; PRE=(faketime -f "$FT"); fi
+exec "${PRE[@]}" java -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9 -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttp.nonProxyHosts=localhost \
+ -jar target/fitsense-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=$PERFIL \
+ --spring.datasource.url=jdbc:postgresql://localhost:5432/${DB:-kora_final} --spring.datasource.username=postgres --spring.datasource.password=x \
+ --spring.flyway.url=jdbc:postgresql://localhost:5432/${DB:-kora_final} --spring.flyway.user=postgres --spring.flyway.password=x \
+ --authorization.jwt.secret=${JWT_SECRET_LOCAL:?} \
+ $AI --fitsense.cycle.manual-run.enabled=false --fitsense.push.enabled=false \
+ --fitsense.password-reset.delivery=$ENTREGA --fitsense.cors.allowed-origins=http://localhost:5050 \
+ --fitsense.plan-generation.initial-delay-ms=1000 --fitsense.auth-rate-limit.register-per-ip=$REG --fitsense.auth-rate-limit.login-per-ip=600 \
+ --fitsense.flyway.migrate=true --server.port=8080 "${D[@]}"

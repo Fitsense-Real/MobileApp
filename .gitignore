@@ -44,3 +44,21 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase (kora-fitpe): the client config IS versioned (lib/firebase_options.dart,
+# android/app/google-services.json, firebase.json). Admin credentials and local
+# Firebase CLI files never are: the backend gets its service account from its
+# own secret store (docs/push/).
+*firebase-adminsdk*.json
+**/service-account*.json
+**/serviceAccount*.json
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+ui-debug.log
+
+# Local residues that must never be versioned (cleanup of develop, 06/12/2026):
+# Gradle reports and outputs under android/build, and the IDE's local settings
+# (they pointed to a developer-local Flutter SDK).
+/android/build/
+.vscode/settings.json

@@ -14,6 +14,9 @@ abstract class AuthRepository {
     required String password,
     String timezone = 'America/Lima',
     bool acceptsStudyParticipation = false,
+    String? acceptedTermsVersion,
+    String? acceptedPrivacyVersion,
+    String? acceptedStudyConsentVersion,
   });
 
   Future<User?> getCurrentUser();
