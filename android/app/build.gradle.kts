@@ -30,6 +30,8 @@ plugins {
 //   public https:// URL (CONFIGURACION_BACKEND_HTTPS.md).
 // - Play bundle: account deletion enabled and public https pages for deletion
 //   and privacy (ELIMINACION_CUENTA_FLUTTER.md).
+// - Environments: every release declares KORA_ENV (develop or production);
+//   develop is the separate staging app (docs/entornos/ENTORNOS.md).
 // ---------------------------------------------------------------------------
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties().apply {
@@ -40,10 +42,6 @@ val hasReleaseKey = keystorePropertiesFile.exists()
 val approvedApplicationId = "pe.fit.kora"
 val koraApplicationId = (findProperty("kora.applicationId") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: approvedApplicationId
 val googleServicesFile = file("google-services.json")
-val hasGoogleServices = googleServicesFile.exists()
-// Firebase configuration for push (kora-fitpe). Applied only when the file is
-// present: CI and fresh checkouts without it keep building (push stays off).
-if (hasGoogleServices) apply(plugin = "com.google.gms.google-services")
 
 /** Values passed with --dart-define (Flutter hands them to Gradle base64-encoded). */
 fun dartDefines(): Map<String, String> =
@@ -52,6 +50,25 @@ fun dartDefines(): Map<String, String> =
         val i = decoded.indexOf('=')
         if (i <= 0) null else decoded.substring(0, i) to decoded.substring(i + 1)
     }.toMap()
+
+/**
+ * Environment of this build (--dart-define=KORA_ENV, lib/core/config/kora_environment.dart):
+ * generation (local), develop (deployed tests on Render) or production (api.koralabs.fit).
+ * The staging build (develop) is a separate app, pe.fit.kora.staging, named "Kora Staging":
+ * it installs next to Kora and its storage and session never mix with production's.
+ */
+val koraEnv = dartDefines()["KORA_ENV"].orEmpty().trim().lowercase()
+val stagingBuild = koraEnv == "develop"
+/** The only production API (KoraEnvironment.productionApiBaseUrl). */
+val productionApiBaseUrl = "https://api.koralabs.fit/api/v1"
+val productionHosts = setOf("api.koralabs.fit", "koralabs.fit", "www.koralabs.fit")
+
+// Firebase configuration for push (kora-fitpe). Applied only when the file is
+// present: CI and fresh checkouts without it keep building (push stays off).
+// Never in the staging build: google-services.json only registers pe.fit.kora,
+// and staging must not receive notifications meant for real users.
+val hasGoogleServices = googleServicesFile.exists() && !stagingBuild
+if (hasGoogleServices) apply(plugin = "com.google.gms.google-services")
 
 fun isLocalHost(host: String): Boolean {
     val h = host.lowercase()
@@ -78,14 +95,32 @@ gradle.taskGraph.whenReady {
     if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) problems += "Las compilaciones release necesitan JDK 21 (el de Android Studio); Gradle usa JDK ${JavaVersion.current()}. Configuralo con: flutter config --jdk-dir=<ruta del JDK 21>."
     val url = defines["API_BASE_URL"].orEmpty().trim()
     val uri = runCatching { URI(url) }.getOrNull()
-    when {
-        url.isEmpty() -> problems += "Falta --dart-define=API_BASE_URL=https://... (URL HTTPS del backend de produccion)."
-        uri == null || uri.host.isNullOrEmpty() -> problems += "API_BASE_URL no es una URL valida: $url"
-        uri.scheme != "https" -> problems += "API_BASE_URL debe usar https:// en release: $url"
-        isLocalHost(uri.host) -> problems += "API_BASE_URL no puede ser una direccion local o del emulador en release: ${uri.host}"
-        isTestHost(uri.host) && !testUrlAllowed -> problems += "API_BASE_URL usa un dominio reservado de prueba (${uri.host}); solo se admite con -Pkora.testBackendUrl=true y nunca para Play."
+    fun normalized(u: String) = u.trimEnd('/').let { if (runCatching { URI(it).path }.getOrNull().isNullOrEmpty()) "$it/api/v1" else it }
+    when (koraEnv) {
+        // Production talks only to api.koralabs.fit (fixed in the app); another URL is refused.
+        "production" -> if (url.isNotEmpty() && normalized(url) != productionApiBaseUrl)
+            problems += "KORA_ENV=production solo usa $productionApiBaseUrl; API_BASE_URL=$url no esta permitido."
+        // Deployed tests (Render): their own public HTTPS URL, never local, never production.
+        "develop" -> when {
+            url.isEmpty() -> problems += "Falta --dart-define=API_BASE_URL=https://... (URL HTTPS del backend develop en Render)."
+            uri == null || uri.host.isNullOrEmpty() -> problems += "API_BASE_URL no es una URL valida: $url"
+            uri.scheme != "https" -> problems += "API_BASE_URL debe usar https:// en release: $url"
+            isLocalHost(uri.host) -> problems += "API_BASE_URL no puede ser una direccion local o del emulador en release: ${uri.host}"
+            uri.host.lowercase() in productionHosts -> problems += "KORA_ENV=develop no puede usar el servidor de produccion (${uri.host})."
+            isTestHost(uri.host) && !testUrlAllowed -> problems += "API_BASE_URL usa un dominio reservado de prueba (${uri.host}); solo se admite con -Pkora.testBackendUrl=true y nunca para Play."
+        }
+        "" -> problems += "Falta --dart-define=KORA_ENV=develop (pruebas) o KORA_ENV=production: una version release siempre declara su entorno."
+        "generation" -> problems += "KORA_ENV=generation es solo para desarrollo local (flutter run); una version release usa develop o production."
+        else -> problems += "KORA_ENV desconocido: $koraEnv (develop o production)."
+    }
+    if (stagingBuild) {
+        // The public deletion page is connected to the production backend.
+        val deletionHost = runCatching { URI(defines["ACCOUNT_DELETION_WEB_URL"].orEmpty().trim()).host }.getOrNull().orEmpty().lowercase()
+        if (deletionHost in productionHosts) problems += "KORA_ENV=develop no puede enlazar la pagina de eliminacion de produccion ($deletionHost); deja ACCOUNT_DELETION_WEB_URL vacia o usa una de pruebas."
     }
     if (playBundle) {
+        // Only production goes to Google Play; the staging build is installed by hand.
+        if (koraEnv != "production") problems += "El AAB para Google Play solo se compila con KORA_ENV=production (la version de pruebas se instala como APK)."
         if (!hasReleaseKey) problems += "Falta android/key.properties: el AAB para Google Play no se firma con la clave debug."
         if (koraApplicationId.startsWith("com.example")) problems += "applicationId de ejemplo ($koraApplicationId): quita kora.applicationId; el aprobado ($approvedApplicationId) es el valor por defecto."
         else if (koraApplicationId != approvedApplicationId) problems += "applicationId ($koraApplicationId) distinto del aprobado para Kora ($approvedApplicationId); en Play es permanente."
@@ -127,7 +162,9 @@ android {
 
     defaultConfig {
         // Pending the owner's approval: set kora.applicationId (IDENTIFICADOR_APLICACION.md).
-        applicationId = koraApplicationId
+        // The staging build is another app next to Kora (pe.fit.kora.staging, "Kora Staging").
+        applicationId = if (stagingBuild) "$koraApplicationId.staging" else koraApplicationId
+        manifestPlaceholders["appLabel"] = if (stagingBuild) "Kora Staging" else "Kora"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
