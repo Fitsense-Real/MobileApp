@@ -43,7 +43,7 @@ Con **JDK 21** (el de Android Studio; `flutter doctor -v` lo muestra). Con JDK 1
 explica.
 
 ```bash
-flutter build appbundle --release --dart-define=API_BASE_URL=https://<dominio>/api/v1 --dart-define=ACCOUNT_DELETION_ENABLED=true --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
+flutter build appbundle --release --dart-define=KORA_ENV=production --dart-define=ACCOUNT_DELETION_ENABLED=true --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
 ```
 
 Si falta algo, la compilación se detiene y dice qué.

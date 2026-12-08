@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Compila el APK de PRUEBAS de Kora: «Kora Staging» (pe.fit.kora.staging), conectado al Backend develop
+# desplegado en Render (que usa Neon staging). Se instala junto a Kora de producción, con su propia sesión.
+# No publica nada y no usa nunca la API de producción. Ver docs/entornos/ENTORNOS.md.
+#
+# Uso (desde la raíz del repositorio, en una computadora con el SDK de Android):
+#   KORA_STAGING_API_URL=https://<servicio>.onrender.com tool/staging/compilar_apk_staging.sh
+#
+# Opcionales: KORA_PRIVACY_POLICY_URL (política, informativa) y KORA_STAGING_DELETION_WEB_URL (solo si existe
+# una página de eliminación conectada al Backend de PRUEBAS; la de koralabs.fit es de producción y se rechaza).
+set -euo pipefail
+
+url="${KORA_STAGING_API_URL:-}"
+host=$(printf '%s' "$url" | sed -E 's#^https://([^/:]+).*#\1#' | tr 'A-Z' 'a-z')
+falta=()
+[[ "$url" == https://* ]] || falta+=("KORA_STAGING_API_URL=https://... (la URL que asigne Render al Backend develop; no se inventa)")
+case "$host" in api.koralabs.fit|koralabs.fit|www.koralabs.fit) falta+=("KORA_STAGING_API_URL apunta a producción ($host): la versión de pruebas nunca la usa");; esac
+case "$host" in localhost|127.*|10.*|192.168.*|10.0.2.2) falta+=("KORA_STAGING_API_URL no puede ser una dirección local ($host)");; esac
+if [[ -n "${KORA_STAGING_DELETION_WEB_URL:-}" ]]; then
+  dh=$(printf '%s' "$KORA_STAGING_DELETION_WEB_URL" | sed -E 's#^https://([^/:]+).*#\1#' | tr 'A-Z' 'a-z')
+  case "$dh" in koralabs.fit|www.koralabs.fit) falta+=("KORA_STAGING_DELETION_WEB_URL es la página de producción ($dh)");; esac
+fi
+if (( ${#falta[@]} )); then printf 'No se compila el APK de pruebas. Falta o no es válido:\n'; printf ' - %s\n' "${falta[@]}"; exit 1; fi
+
+flutter build apk --release \
+  --dart-define=KORA_ENV=develop \
+  --dart-define=API_BASE_URL="$url" \
+  ${KORA_PRIVACY_POLICY_URL:+--dart-define=PRIVACY_POLICY_URL="$KORA_PRIVACY_POLICY_URL"} \
+  ${KORA_STAGING_DELETION_WEB_URL:+--dart-define=ACCOUNT_DELETION_WEB_URL="$KORA_STAGING_DELETION_WEB_URL"}
+
+apk=build/app/outputs/flutter-apk/app-release.apk
+echo "APK de pruebas (Kora Staging, pe.fit.kora.staging): $apk"
+sha256sum "$apk" 2>/dev/null || shasum -a 256 "$apk"
+echo "Instalar en un teléfono conectado: adb install -r $apk"

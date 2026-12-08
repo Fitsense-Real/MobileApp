@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import '../domain/push_event.dart';
+import '../../../core/api/api_config.dart';
 
 /// What the app needs from the push provider. Abstract so tests, web and
 /// builds without Firebase configuration never touch the native plugin.
@@ -45,7 +46,11 @@ abstract class PushMessaging {
 class FirebasePushMessaging implements PushMessaging {
   bool _ready = false;
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  /// Android only, and never in the staging build: it has its own application
+  /// ID (`pe.fit.kora.staging`) with no Firebase app registered, and it must not
+  /// receive notifications meant for real users ([KoraEnvironment.pushEnabled]).
+  static bool get supported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android && (ApiConfig.current.environment?.pushEnabled ?? false);
 
   @override
   Future<bool> start() async {

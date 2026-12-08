@@ -70,11 +70,11 @@ servidor. No se eliminó nada».
 | `ACCOUNT_DELETION_ENABLED` | `true` | Gradle bloquea el AAB si no vale `true` |
 | `ACCOUNT_DELETION_WEB_URL` | `https://koralabs.fit/eliminar-cuenta.html` | Gradle exige `https://`. Es la ruta definitiva acordada con la Landing (Backend #112): **con `.html`**, porque `/eliminar-cuenta` da 404 (Vercel sin `cleanUrls`) |
 | `PRIVACY_POLICY_URL` | `https://koralabs.fit/privacidad.html` | Gradle exige `https://`. Publicada (200) |
-| `API_BASE_URL` | `https://<backend de producción>/api/v1` | `ApiConfig` (app) y Gradle: obligatoria en release, solo `https`, **nunca** `localhost`, el emulador ni una red privada |
+| `KORA_ENV` | `production` | La app y Gradle. El Backend es siempre `https://api.koralabs.fit`; otra URL se rechaza. El AAB solo se compila con `production` ([entornos](../entornos/ENTORNOS.md)) |
 
 ```bash
 flutter build appbundle --release \
-  --dart-define=API_BASE_URL=https://<backend de producción>/api/v1 \
+  --dart-define=KORA_ENV=production \
   --dart-define=ACCOUNT_DELETION_ENABLED=true \
   --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
   --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
@@ -88,8 +88,8 @@ flutter build appbundle --release \
 - que la página de eliminación ofrece la web y la política, con sesión o sin ella;
 - que un backend `localhost` se rechaza.
 
-Además avisa si alguna de las dos páginas todavía no está publicada. Con `KORA_API_BASE_URL=…` comprueba también
-la URL del backend.
+Además avisa si alguna de las dos páginas todavía no está publicada. Comprueba también que el entorno es `production`
+y que la API es `https://api.koralabs.fit`.
 
 El **AAB para Play se bloquea** si falta cualquiera de estos parámetros. Así no puede salir una versión
 publicable sin una eliminación que funcione.

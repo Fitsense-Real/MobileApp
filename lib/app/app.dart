@@ -10,6 +10,8 @@ import '../features/reminders/presentation/reminders_controller.dart';
 import '../shared/theme/app_theme.dart';
 import 'router/app_router.dart';
 import 'session_expiry.dart';
+import '../core/api/api_config.dart';
+import '../core/config/kora_environment.dart';
 
 class FitSenseApp extends ConsumerStatefulWidget {
   const FitSenseApp({
@@ -124,7 +126,7 @@ class _FitSenseAppState
           // O20: back from the background, the plan and the pain exclusions
           // are read again on every screen.
           child: PainSafetyResumeRefresher(
-            child: child ?? const SizedBox.shrink(),
+            child: StagingRibbon(child: child ?? const SizedBox.shrink()),
           ),
         );
       },
@@ -187,3 +189,26 @@ class FitSenseThemeScope
         themeMode;
   }
 }
+
+/// The staging build (`KORA_ENV=develop`) wears a «PRUEBAS» ribbon on every
+/// screen, so a tester never mistakes it for Kora with real data. Other
+/// environments show the app unchanged.
+class StagingRibbon extends StatelessWidget {
+  const StagingRibbon({super.key, required this.child, this.environment});
+  final Widget child;
+
+  /// Defaults to the environment of this build.
+  final KoraEnvironment? environment;
+
+  @override
+  Widget build(BuildContext context) {
+    if ((environment ?? ApiConfig.current.environment) != KoraEnvironment.develop) return child;
+    return Banner(
+      message: 'PRUEBAS',
+      location: BannerLocation.topStart,
+      color: const Color(0xFFB3261E),
+      child: child,
+    );
+  }
+}
+

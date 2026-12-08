@@ -55,3 +55,25 @@ jobs:
 
       - name: Compilacion Android (APK debug)
         run: flutter build apk --debug
+
+      # Staging build (KORA_ENV=develop): a separate app, pe.fit.kora.staging,
+      # named "Kora Staging". The .invalid host only checks the packaging; the
+      # real Render URL is given when building for testers.
+      - name: Compilacion Android staging (APK debug, KORA_ENV=develop)
+        run: |
+          flutter build apk --debug --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://render-pendiente.invalid
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging build/app/outputs/flutter-apk/app-debug.apk | tee badging.txt | grep -E "^package:|application-label:"
+          grep -q "package: name='pe.fit.kora.staging'" badging.txt
+          grep -q "application-label:'Kora Staging'" badging.txt
+
+      # The release guard (android/app/build.gradle.kts) refuses, before compiling:
+      # a staging release without its Render URL, staging pointing at production,
+      # production pointing at another backend and a release without KORA_ENV.
+      - name: Guard de release por entorno
+        run: |
+          check() { msg="$1"; shift; if flutter build apk --release "$@" > guard.log 2>&1; then echo "Se compilo y debia rechazarse: $*"; exit 1; fi; grep -q "$msg" guard.log || { tail -30 guard.log; echo "Falta el mensaje: $msg"; exit 1; }; echo "Rechazado como debe: $msg"; }
+          check "Falta --dart-define=API_BASE_URL" --dart-define=KORA_ENV=develop
+          check "no puede usar el servidor de produccion" --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://api.koralabs.fit
+          check "KORA_ENV=production solo usa" --dart-define=KORA_ENV=production --dart-define=API_BASE_URL=https://kora-staging.example.org
+          check "Falta --dart-define=KORA_ENV" --dart-define=API_BASE_URL=https://api.koralabs.fit

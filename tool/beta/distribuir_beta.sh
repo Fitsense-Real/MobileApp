@@ -3,7 +3,6 @@
 # iniciada, lo distribuye por Firebase App Distribution. No contiene secretos y no publica en Google Play.
 #
 # Uso (desde la raíz del repositorio, en tu computadora):
-#   KORA_API_BASE_URL=https://api.ejemplo.pe/api/v1 \
 #   KORA_ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
 #   KORA_PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html \
 #   FIREBASE_APP_ID=1:000000000000:android:0000000000000000 \
@@ -16,7 +15,9 @@ set -euo pipefail
 NOTAS="${1:-}"
 falta=()
 [[ -f android/key.properties ]] || falta+=("android/key.properties (tu clave de subida; ver docs/preparacion_google_play/FIRMA_Y_AAB.md)")
-[[ "${KORA_API_BASE_URL:-}" == https://* ]] || falta+=("KORA_API_BASE_URL con https:// (backend de pruebas o de producción, accesible desde internet)")
+# Beta de la app de producción (pe.fit.kora): siempre KORA_ENV=production, que solo usa https://api.koralabs.fit.
+# La versión de pruebas contra Render es otra app (Kora Staging): tool/staging/compilar_apk_staging.sh.
+[[ -z "${KORA_API_BASE_URL:-}" || "${KORA_API_BASE_URL%/}" == "https://api.koralabs.fit" || "${KORA_API_BASE_URL%/}" == "https://api.koralabs.fit/api/v1" ]] || falta+=("KORA_API_BASE_URL debe ser la de producción (https://api.koralabs.fit) o no indicarse; para pruebas usa tool/staging/compilar_apk_staging.sh")
 KORA_APPLICATION_ID="${KORA_APPLICATION_ID:-pe.fit.kora}"
 [[ "$KORA_APPLICATION_ID" == "pe.fit.kora" ]] || falta+=("KORA_APPLICATION_ID debe ser el aprobado, pe.fit.kora (otro identificador sería otra app y los evaluadores perderían sus datos)")
 [[ -f android/app/google-services.json ]] || falta+=("android/app/google-services.json (Firebase kora-fitpe, generado con FlutterFire; sin él no hay notificaciones push)")
@@ -32,7 +33,7 @@ version=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
 echo "Versión de pubspec.yaml: $version (el número tras '+' debe ser mayor que el de la beta anterior)"
 
 flutter build apk --release \
-  --dart-define=API_BASE_URL="$KORA_API_BASE_URL" \
+  --dart-define=KORA_ENV=production \
   --dart-define=ACCOUNT_DELETION_ENABLED=true \
   --dart-define=ACCOUNT_DELETION_WEB_URL="$KORA_ACCOUNT_DELETION_WEB_URL" \
   --dart-define=PRIVACY_POLICY_URL="$KORA_PRIVACY_POLICY_URL" \

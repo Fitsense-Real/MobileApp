@@ -51,7 +51,7 @@ que lo hagas desde tu cuenta.
 3. **Compila y distribuye.** El script se niega si falta algo: clave, URL https, identificador aprobado, páginas o notas.
 
    ```
-   KORA_API_BASE_URL=https://TU-BACKEND/api/v1 KORA_APPLICATION_ID=pe.fit.kora KORA_ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html KORA_PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html FIREBASE_APP_ID=1:XXXX:android:YYYY tool/beta/distribuir_beta.sh notas.txt
+   KORA_APPLICATION_ID=pe.fit.kora KORA_ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html KORA_PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html FIREBASE_APP_ID=1:XXXX:android:YYYY tool/beta/distribuir_beta.sh notas.txt
    ```
 
    - Con `KORA_PASSWORD_RECOVERY_ENABLED=1`, se activa «¿Olvidaste tu contraseña?». Solo si el backend tiene un correo
@@ -96,3 +96,5 @@ que lo hagas desde tu cuenta.
   al menos 12 evaluadores durante 14 días** antes de producción. El grupo de App Distribution puede convertirse en esa
   lista.
 - La lista completa está en `INVENTARIO_PLAY_CONSOLE.md`.
+
+> Desde el 08/12/2026 la beta de Kora (`pe.fit.kora`) se compila con `KORA_ENV=production`, que solo usa `https://api.koralabs.fit`. La versión de **pruebas** contra el Backend `develop` en Render es otra app, «Kora Staging»: `tool/staging/compilar_apk_staging.sh` ([entornos](../entornos/ENTORNOS.md)).
