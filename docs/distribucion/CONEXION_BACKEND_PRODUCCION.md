@@ -25,13 +25,14 @@ desplegado. No se desplegó nada, por orden expresa. Este documento recoge lo ne
 
 ```
 flutter build appbundle --release \
-  --dart-define=API_BASE_URL=https://api.TU-DOMINIO/api/v1 \
+  --dart-define=KORA_ENV=production \
   --dart-define=ACCOUNT_DELETION_ENABLED=true \
   --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
-  --dart-define=PRIVACY_POLICY_URL=https://TU-DOMINIO/privacidad \
+  --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html \
   -Pkora.applicationId=pe.fit.kora
 ```
 
+- `KORA_ENV=production` conecta siempre con `https://api.koralabs.fit` y rechaza cualquier otra URL ([entornos](../entornos/ENTORNOS.md)).
 - Añade `--dart-define=PASSWORD_RECOVERY_ENABLED=true` solo si el punto 9 está resuelto.
 - **Nunca** uses `ALLOW_INSECURE_API` ni `-Pkora.testBackendUrl` para un backend real. El guardián de Gradle bloquea la
   compilación si la URL no es una dirección HTTPS pública.

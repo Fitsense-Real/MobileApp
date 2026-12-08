@@ -8,18 +8,23 @@ App Flutter de Kora, la aplicación de entrenamiento del estudio. Solo admite a 
 - **JDK 21** para las compilaciones Android de release; la CI usa JDK 17 para el APK de depuración.
 - Un Backend de Kora local para desarrollar (ver [`docs/local-backend.md`](docs/local-backend.md)).
 
-## Comandos
+## Entornos y comandos
+
+Cada compilación declara su entorno con `--dart-define=KORA_ENV=…`. Detalle en [`docs/entornos/ENTORNOS.md`](docs/entornos/ENTORNOS.md).
+
+| Entorno | Backend | Comando |
+|---|---|---|
+| `generation` (local) | Spring Boot local (Neon de desarrollo) | `flutter run` |
+| `develop` (pruebas) | Backend `develop` en Render, HTTPS (Neon `staging`); app «Kora Staging» (`pe.fit.kora.staging`) | `flutter run --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://<servicio>.onrender.com` |
+| `production` | `https://api.koralabs.fit` (Railway) | `--dart-define=KORA_ENV=production` |
 
 ```bash
 flutter pub get
 flutter analyze
 flutter test
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1
 ```
 
-En depuración, sin `API_BASE_URL`, la app usa el Backend local: `10.0.2.2` en el emulador Android y `localhost` en el resto.
-
-En **release**, `API_BASE_URL` es obligatoria y solo se admite una URL pública `https://`. `ApiConfig` y Gradle rechazan `localhost`, el emulador y las redes privadas.
+En `generation`, sin `API_BASE_URL`, la app usa el Backend local: `10.0.2.2` en el emulador Android y `localhost` en el resto. Ningún entorno usa la URL de otro como respaldo. Una versión release sin `KORA_ENV` no arranca, y `ApiConfig` y Gradle rechazan `localhost` y las redes privadas en release.
 
 ## Estructura
 
@@ -30,7 +35,7 @@ En **release**, `API_BASE_URL` es obligatoria y solo se admite una URL pública 
 | `lib/features` | Una carpeta por área: `authentication`, `consents`, `onboarding`, `welcome` (Kapi), `plans`, `workouts`, `pain` (O20), `dashboard` (Inicio, Rutinas, Progreso, Perfil), `reminders`, `push`, `help`, `catalog`, `account` (participación y privacidad) |
 | `lib/shared` | Tema de Kora, widgets comunes y mascota |
 | `test` | Pruebas unitarias y de widgets. `test/live/` contiene pruebas contra un Backend real, que se omiten sin `KORA_LIVE_API_BASE_URL` |
-| `tool` | `beta/` (distribución de pruebas), `release/` (verificación de parámetros de Google Play) y `mascot/` |
+| `tool` | `staging/` (APK y verificación de la versión de pruebas), `beta/` (distribución), `release/` (parámetros de Google Play) y `mascot/` |
 | `docs` | Documentación técnica, auditorías y evidencias |
 
 ## Participación y privacidad
@@ -51,7 +56,7 @@ Se llega desde Perfil → Cuenta → Participación y privacidad, o desde Perfil
 
 | Parámetro (`--dart-define`) | Valor |
 |---|---|
-| `API_BASE_URL` | `https://<backend de producción>/api/v1` |
+| `KORA_ENV` | `production` (Backend fijo: `https://api.koralabs.fit`) |
 | `ACCOUNT_DELETION_ENABLED` | `true` |
 | `ACCOUNT_DELETION_WEB_URL` | `https://koralabs.fit/eliminar-cuenta.html` |
 | `PRIVACY_POLICY_URL` | `https://koralabs.fit/privacidad.html` |
@@ -64,6 +69,7 @@ Más detalles en [`docs/preparacion_google_play/`](docs/preparacion_google_play)
 
 | Carpeta | Contenido |
 |---|---|
+| [`docs/entornos/`](docs/entornos) | Los tres entornos (generation, develop y production) |
 | [`docs/integracion_final_estudio/`](docs/integracion_final_estudio) | Integración con el Backend, opción A, documentos legales, QA Android y scripts para el teléfono |
 | [`docs/cierre_preproduccion/`](docs/cierre_preproduccion) | Cierre de preproducción y matriz de 46 comprobaciones Android (pendientes en un teléfono) |
 | [`docs/preparacion_google_play/`](docs/preparacion_google_play), [`docs/distribucion/`](docs/distribucion) | Publicación, firma, eliminación de cuenta y Play Console |
