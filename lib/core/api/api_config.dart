@@ -1,18 +1,26 @@
 import 'package:flutter/foundation.dart';
+import '../config/kora_environment.dart';
 
-/// Where the app finds the Kora backend, by build mode.
+/// Where the app finds the Kora backend.
 ///
-/// - **debug/profile** (development): `--dart-define=API_BASE_URL=...`, or the
-///   local backend by default (`10.0.2.2` on the Android emulator,
-///   `localhost` elsewhere). Plain HTTP is allowed.
-/// - **release** (Google Play): `API_BASE_URL` is mandatory and must be a
-///   public `https://` URL. There is no fallback: without a valid URL the app
-///   shows a configuration error instead of connecting anywhere. Android
-///   release builds are also stopped by Gradle (`android/app/build.gradle.kts`).
-///   `ALLOW_INSECURE_API=true` lifts the HTTPS rule only for local evaluation
-///   builds (web against a local backend); Gradle never accepts it.
+/// The environment is chosen explicitly with `KORA_ENV` ([KoraEnvironment]);
+/// [forEnvironment] applies its rules and [resolve] validates a URL:
+///
+/// - **generation** (local development): `--dart-define=API_BASE_URL=...`, or
+///   the local backend by default (`10.0.2.2` on the Android emulator,
+///   `localhost` elsewhere). Plain HTTP is allowed. Without `KORA_ENV`, debug
+///   and profile builds are `generation`.
+/// - **develop** (deployed tests, Render): `API_BASE_URL` is mandatory and must
+///   be a public `https://` URL that is not production's. No fallback.
+/// - **production** (Railway, Google Play): always `https://api.koralabs.fit`.
+///
+/// A release build without `KORA_ENV`, or with an invalid URL, shows a
+/// configuration error instead of connecting anywhere. Android release builds
+/// are also stopped by Gradle (`android/app/build.gradle.kts`).
+/// `ALLOW_INSECURE_API=true` lifts the HTTPS rule only for local evaluation
+/// builds of `generation` (web against a local backend); Gradle never accepts it.
 class ApiConfig {
-  const ApiConfig._(this.baseUrl, this.problem);
+  const ApiConfig._(this.baseUrl, this.problem, {this.environment});
 
   /// Base URL (`.../api/v1`); empty when [problem] is not null.
   final String baseUrl;
@@ -20,19 +28,69 @@ class ApiConfig {
   /// Why there is no usable URL in this build, for the person installing it.
   final String? problem;
 
+  /// The environment of this build; null when it has none or [problem] is set.
+  final KoraEnvironment? environment;
+
   bool get isValid => problem == null;
 
+  static const _environment = String.fromEnvironment('KORA_ENV');
   static const _defined = String.fromEnvironment('API_BASE_URL');
   static const _allowInsecure = bool.fromEnvironment('ALLOW_INSECURE_API');
 
   /// The configuration of this build.
-  static final ApiConfig current = resolve(
+  static final ApiConfig current = forEnvironment(
+    environment: _environment,
     defined: _defined,
     release: kReleaseMode,
     web: kIsWeb,
     platform: defaultTargetPlatform,
     allowInsecure: _allowInsecure,
   );
+
+  /// The rules of each environment ([KoraEnvironment]). Pure, so every case
+  /// can be tested. No environment falls back to another one's URL.
+  static ApiConfig forEnvironment({
+    required String environment,
+    required String defined,
+    required bool release,
+    required bool web,
+    required TargetPlatform platform,
+    bool allowInsecure = false,
+  }) {
+    final raw = environment.trim();
+    final env = raw.isEmpty && !release ? KoraEnvironment.generation : KoraEnvironment.parse(raw);
+    if (env == null) {
+      return ApiConfig._('', raw.isEmpty
+          ? 'Esta versión se compiló sin entorno (KORA_ENV=develop o KORA_ENV=production).'
+          : 'Entorno desconocido: KORA_ENV=$raw (usa generation, develop o production).');
+    }
+    final value = defined.trim();
+    switch (env) {
+      case KoraEnvironment.generation:
+        if (release && !allowInsecure) {
+          return const ApiConfig._('', 'generation es solo para desarrollo local: una versión release usa KORA_ENV=develop o KORA_ENV=production.');
+        }
+        final local = resolve(defined: value, release: release, web: web, platform: platform, allowInsecure: allowInsecure);
+        return ApiConfig._(local.baseUrl, local.problem, environment: local.isValid ? env : null);
+      case KoraEnvironment.develop:
+        if (value.isEmpty) {
+          return const ApiConfig._('', 'Falta API_BASE_URL: la dirección HTTPS del Backend develop (Render). Sin ella, la versión de pruebas no se conecta a ningún servidor.');
+        }
+        final url = normalizeApiBaseUrl(value);
+        // Always the release rules (HTTPS, never local), also in a debug build.
+        final checked = resolve(defined: url, release: true, web: web, platform: platform);
+        if (!checked.isValid) return ApiConfig._('', checked.problem);
+        if (KoraEnvironment.isProductionHost(Uri.parse(url).host)) {
+          return ApiConfig._('', 'La versión de pruebas no puede usar el servidor de producción: ${Uri.parse(url).host}');
+        }
+        return ApiConfig._(url, null, environment: env);
+      case KoraEnvironment.production:
+        if (value.isNotEmpty && normalizeApiBaseUrl(value) != KoraEnvironment.productionApiBaseUrl) {
+          return ApiConfig._('', 'La versión de producción solo usa ${KoraEnvironment.productionApiBaseUrl}: $value');
+        }
+        return ApiConfig._(KoraEnvironment.productionApiBaseUrl, null, environment: env);
+    }
+  }
 
   /// Pure resolution, so every case can be tested.
   static ApiConfig resolve({

@@ -3,7 +3,7 @@
 //   ACCOUNT_DELETION_ENABLED=true
 //   ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html
 //   PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
-//   API_BASE_URL=https://<backend de producción>/api/v1   (never localhost)
+//   KORA_ENV=production   (backend: only https://api.koralabs.fit, never localhost nor staging)
 //
 // `tool/release/verificar_parametros_play.sh` runs this file with those `--dart-define` values and
 // KORA_PLAY_PARAMETERS_CHECK=true: it proves that Flutter's compiler hands them to the app and that the
@@ -13,11 +13,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fitsense_mobile/core/api/api_config.dart';
 import 'package:fitsense_mobile/core/config/app_links.dart';
+import 'package:fitsense_mobile/core/config/kora_environment.dart';
 import 'account_deletion_test.dart' show pumpDeletion, userKeys;
 import 'participation_privacy_test.dart' show openScreen, openDeletion;
 
 const playCheck = bool.fromEnvironment('KORA_PLAY_PARAMETERS_CHECK');
-const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues(Map.of(userKeys)));
@@ -38,7 +38,7 @@ void main() {
     test('Flutter hands the values to the app: deletion on, public https pages', () {
       // ignore: avoid_print
       print('ACCOUNT_DELETION_ENABLED=${AppLinks.accountDeletionEnabled} · ACCOUNT_DELETION_WEB_URL=${AppLinks.accountDeletionWebUrl} · '
-          'PRIVACY_POLICY_URL=${AppLinks.privacyPolicyUrl} · API_BASE_URL=${apiBaseUrl.isEmpty ? '(no indicada)' : apiBaseUrl}');
+          'PRIVACY_POLICY_URL=${AppLinks.privacyPolicyUrl} · KORA_ENV=${ApiConfig.current.environment?.name} · API=${ApiConfig.current.baseUrl}');
       expect(AppLinks.accountDeletionEnabled, isTrue, reason: 'Google Play requires deleting the account from the app');
       for (final link in [AppLinks.accountDeletionWebUrl, AppLinks.privacyPolicyUrl]) {
         final uri = Uri.parse(link);
@@ -63,10 +63,18 @@ void main() {
       expect(find.text(AppLinks.accountDeletionWebUrl), findsOneWidget, reason: 'without a session, the web page is the way');
     });
 
-    test('the backend address of the release is public https, never localhost', () {
-      final config = ApiConfig.resolve(defined: apiBaseUrl, release: true, web: false, platform: TargetPlatform.android);
-      expect(config.isValid, isTrue, reason: config.problem);
-    }, skip: apiBaseUrl.isEmpty ? 'production backend address not given (KORA_API_BASE_URL): pending dependency' : false);
+    test('the environment is production and the backend is only https://api.koralabs.fit', () {
+      expect(ApiConfig.current.isValid, isTrue, reason: ApiConfig.current.problem);
+      expect(ApiConfig.current.environment, KoraEnvironment.production);
+      expect(ApiConfig.current.baseUrl, 'https://api.koralabs.fit/api/v1');
+    });
+
+    test('a staging backend is never accepted by the production build', () {
+      for (final other in ['https://kora-backend-develop.onrender.com/api/v1', 'https://staging.example.org']) {
+        expect(ApiConfig.forEnvironment(environment: 'production', defined: other, release: true, web: false, platform: TargetPlatform.android).isValid,
+            isFalse, reason: other);
+      }
+    });
 
     test('a release with localhost as the backend is always refused', () {
       for (final local in ['http://localhost:8080/api/v1', 'https://localhost/api/v1', 'https://10.0.2.2/api/v1', 'https://192.168.1.20/api/v1']) {
