@@ -5,8 +5,12 @@ import '../../domain/usecases/get_current_user_use_case.dart';
 import '../../domain/usecases/login_use_case.dart';
 import '../../domain/usecases/logout_use_case.dart';
 import '../../domain/usecases/register_use_case.dart';
+import '../../../../core/providers/core_providers.dart';
+import '../../../reminders/presentation/reminders_controller.dart';
 import '../providers/auth_provider.dart';
 import '../state/auth_state.dart';
+import '../../../push/presentation/push_controller.dart';
+import '../../../../core/api/api_error.dart';
 
 class AuthViewModel extends Notifier<AuthState> {
   late final LoginUseCase _loginUseCase;
@@ -68,6 +72,9 @@ class AuthViewModel extends Notifier<AuthState> {
     required String password,
     String timezone = 'America/Lima',
     bool acceptsStudyParticipation = false,
+    String? acceptedTermsVersion,
+    String? acceptedPrivacyVersion,
+    String? acceptedStudyConsentVersion,
   }) async {
     state = state.copyWith(
       isLoading: true,
@@ -82,6 +89,9 @@ class AuthViewModel extends Notifier<AuthState> {
         password: password,
         timezone: timezone,
         acceptsStudyParticipation: acceptsStudyParticipation,
+        acceptedTermsVersion: acceptedTermsVersion,
+        acceptedPrivacyVersion: acceptedPrivacyVersion,
+        acceptedStudyConsentVersion: acceptedStudyConsentVersion,
       );
 
       state = AuthState(user: user);
@@ -89,7 +99,8 @@ class AuthViewModel extends Notifier<AuthState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: e.toString(),
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+        errorCode: apiErrorCode(e),
       );
 
       return false;
@@ -97,9 +108,33 @@ class AuthViewModel extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // Reminders belong to this account: never notify after logging out.
+    try {
+      await ref.read(reminderSchedulerProvider).cancelAll();
+    } catch (_) {}
+    // Push notifications too: unlink this phone's Firebase Installation ID
+    // while the JWT can still authenticate the DELETE, then unregister from FCM.
+    try {
+      await ref.read(pushControllerProvider).beforeLogout();
+    } catch (_) {}
     await _logoutUseCase();
 
     state = const AuthState();
+  }
+
+  /// Restores a session from the stored JWT. Returns false when there is no
+  /// valid token; network errors keep the token for the next attempt.
+  Future<bool> restoreSession() async {
+    final user = await ref.read(sessionServiceProvider).restore();
+    if (user == null) return false;
+    state = AuthState(isAuthenticated: true, user: user);
+    return true;
+  }
+
+  /// Withdraws from the study and refreshes the account. Throws on failure.
+  Future<void> withdrawFromStudy() async {
+    final user = await ref.read(authRepositoryProvider).withdrawFromStudy();
+    state = state.copyWith(user: user);
   }
 
   Future<void> loadCurrentUser() async {

@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fitsense_mobile/core/api/json.dart';
+import 'package:fitsense_mobile/features/plans/data/plan_repository.dart';
 import 'package:fitsense_mobile/features/workouts/data/workout_repository.dart';
 import 'package:fitsense_mobile/features/workouts/presentation/planned_workout_page.dart';
 import 'package:fitsense_mobile/features/dashboard/data/dashboard_repository.dart';
@@ -50,8 +52,8 @@ void main() {
   });
   test('Prescription shows repetitions or explicitly identifies timed exercises', () {
     expect(exercisePrescription({'plannedSets': 3, 'plannedReps': 10}), contains('10 repeticiones por serie'));
-    expect(exercisePrescription({'plannedSets': 3, 'plannedDurationSeconds': 90}), contains('Por tiempo · sin repeticiones asignadas'));
-    expect(exercisePrescription({'plannedSets': 3, 'plannedDurationSeconds': 90}), contains('90 s'));
+    expect(exercisePrescription({'plannedSets': 3, 'plannedDurationSeconds': 90}), '3 series · 90 s por serie');
+    expect(exercisePrescription({'prescriptionType': 'DURATION', 'plannedSets': 2}), contains('Duración no indicada'));
   });
   Future<void> open(WidgetTester tester, void Function(Json?) done) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) => TextButton(onPressed: () async { done(await showDialog<Json>(context: context, builder: (_) => const ExerciseResultDialog(exercise: exercise))); }, child: const Text('Open'))))));
@@ -79,18 +81,45 @@ void main() {
     await tester.tap(find.text('Guardar')); await tester.pumpAndSettle();
     expect(result, {'actualSets': 0, 'actualRepsTotal': 0, 'actualDurationSeconds': 0, 'actualLoadKg': 0, 'skipReason': 'FATIGUE'});
   });
+  // Found in the E2E against backend 5977d28: "1 set" without repetitions was
+  // stored as SKIPPED (the backend measures volume), although the person chose "partial".
+  testWidgets('Partial needs the executed volume (repetitions), not only sets', (tester) async {
+    Json? result;
+    await open(tester, (value) => result = value);
+    await tester.tap(find.text('Lo hice parcialmente')); await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Escribir los totales')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Escribir los totales')); await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Series realizadas'), '1');
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>)); await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>)); await tester.pumpAndSettle();
+    await tester.tap(find.text('Fatiga').last); await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Guardar')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar')); await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.textContaining('cuántas repeticiones hiciste en total'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Repeticiones totales (todas las series)'), '8');
+    await tester.ensureVisible(find.text('Guardar')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar')); await tester.pumpAndSettle();
+    expect(result?['actualSets'], 1);
+    expect(result?['actualRepsTotal'], 8);
+    expect(result?['skipReason'], 'FATIGUE');
+  });
+
   testWidgets('Expired workout report submits explicit results with selected date and effort', (tester) async {
     tester.view.physicalSize = const Size(600, 1100); tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize); addTearDown(tester.view.resetDevicePixelRatio);
     final repository = ReportFake();
-    await tester.pumpWidget(ProviderScope(overrides: [workoutRepositoryProvider.overrideWithValue(repository)], child: const MaterialApp(home: PlannedWorkoutPage(workout: {'plannedWorkoutId': 21, 'workoutName': 'Entrenamiento anterior', 'status': 'EXPIRED', 'exercises': [exercise]}))));
+    final workout = {'plannedWorkoutId': 21, 'workoutName': 'Entrenamiento anterior', 'status': 'SKIPPED', 'expiresAt': '2026-01-01T23:59:00-05:00', 'exercises': [exercise]};
+    // The page reads the routine again before sending (O20): the backend still has it as it was.
+    await tester.pumpWidget(ProviderScope(overrides: [workoutRepositoryProvider.overrideWithValue(repository), planRepositoryProvider.overrideWithValue(SamePlan({'planId': 3, 'workouts': [workout]}))], child: MaterialApp(home: PlannedWorkoutPage(workout: workout))));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ya lo hice · registrar entrenamiento')); await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entrenamiento')); await tester.pumpAndSettle();
     expect(find.text('Indica el resultado de cada ejercicio antes de guardar.'), findsOneWidget);
     await tester.tap(find.text('Registrar ejercicio')); await tester.pumpAndSettle();
     await tester.tap(find.text('Lo completé')); await tester.pumpAndSettle();
-    expect(tester.widget<TextFormField>(find.widgetWithText(TextFormField, 'Repeticiones por serie')).controller!.text, '10');
+    expect(find.textContaining('30 repeticiones en total'), findsOneWidget);
+    expect(find.text('Comenzar entrenamiento'), findsNothing);
     await tester.tap(find.text('Usar resultado')); await tester.pumpAndSettle();
     expect(repository.body, isNull);
     await tester.tap(find.text('Guardar entrenamiento')); await tester.pumpAndSettle();
@@ -107,4 +136,11 @@ void main() {
     expect(find.text('Sesión guardada · 100% completado'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class SamePlan extends PlanRepository {
+  SamePlan(this.plan) : super(Dio());
+  final Json plan;
+  @override
+  Future<Json?> current() async => plan;
 }

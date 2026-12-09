@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract final class Kora {
   static const lime = Color(0xFFD9FF59);
@@ -202,9 +202,9 @@ class KoraLabel extends StatelessWidget {
     text,
     style: TextStyle(
       color: color,
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
-      letterSpacing: 1.5,
+      letterSpacing: 1.2,
     ),
   );
 }

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:fitsense_mobile/features/authentication/domain/password_rules.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,10 @@ import '../../../../shared/widgets/fs_button.dart';
 import '../../../../shared/widgets/fs_text_field.dart';
 import '../../../../shared/widgets/page_header.dart';
 import '../providers/forgot_password_provider.dart';
+
+/// The code as it arrives by e-mail can be split by line breaks or spaces
+/// when copied: they are never part of it (Base64 URL, 43 characters).
+String normalizeRecoveryCode(String raw) => raw.replaceAll(RegExp(r'\s'), '');
 
 class ResetPasswordForm extends ConsumerStatefulWidget {
   const ResetPasswordForm({super.key});
@@ -39,6 +45,22 @@ _confirmPasswordController.dispose();
 super.dispose();
 }
 
+Future<void> _pasteCode() async {
+final data = await Clipboard.getData(Clipboard.kTextPlain);
+final text = normalizeRecoveryCode(data?.text ?? '');
+if (!mounted) return;
+if (text.isEmpty) {
+ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No hay ningún código copiado. Cópialo del correo y vuelve a intentarlo.')));
+return;
+}
+setState(() => _codeController.text = text);
+}
+
+void _askNewCode() {
+ref.read(forgotPasswordViewModelProvider.notifier).rememberEmail(ref.read(forgotPasswordViewModelProvider).email);
+context.go(AppRoutes.forgotPassword);
+}
+
 Future<void> _resetPassword() async {
 
 if (!_formKey.currentState!.validate()) {
@@ -48,7 +70,7 @@ return;
 final success = await ref
 .read(forgotPasswordViewModelProvider.notifier)
 .resetPassword(
-code: _codeController.text.trim(),
+code: normalizeRecoveryCode(_codeController.text),
 password: _passwordController.text,
 );
 
@@ -63,7 +85,8 @@ content: Text(
 ),
 );
 
-context.go(AppRoutes.login);
+final email = ref.read(forgotPasswordViewModelProvider).email;
+context.go(email.isEmpty ? AppRoutes.login : '${AppRoutes.login}?correo=${Uri.encodeQueryComponent(email)}');
 return;
 }
 
@@ -105,7 +128,7 @@ CrossAxisAlignment.stretch,
 children: [                   const PageHeader(
 title: "Restablecer contraseña",
 subtitle:
-"Ingresa el código recibido y crea una nueva contraseña segura.",
+"Si el correo corresponde a una cuenta de Kora, te llegará un código. Ingrésalo y crea una nueva contraseña. Caduca en 30 minutos y sirve una sola vez.",
 )
 .animate()
 .fade(duration: 500.ms)
@@ -120,18 +143,19 @@ height: AppSpacing.xxl,
 
 FSTextField(
 controller: _codeController,
-label: "Código de verificación",
-hint: "123456",
-prefixIcon: Icons.pin_outlined,
-keyboardType: TextInputType.number,
+label: "Código de recuperación",
+hint: "Pega el código que recibiste",
+prefixIcon: Icons.key_outlined,
+keyboardType: TextInputType.visiblePassword,
+// The backend sends a 43-character URL-safe code (max 200), not a PIN.
 validator: (value) {
 if (value == null ||
 value.trim().isEmpty) {
 return "Ingrese el código";
 }
 
-if (value.length != 6) {
-return "El código debe tener 6 dígitos";
+if (value.trim().length > 200) {
+return "El código no es válido";
 }
 
 return null;
@@ -140,6 +164,18 @@ return null;
 .animate(delay: 100.ms)
 .fade()
 .slideX(begin: -.15),
+
+Align(
+alignment: Alignment.centerLeft,
+child: TextButton.icon(
+key: const Key('paste-code'),
+onPressed: state.isLoading ? null : _pasteCode,
+icon: const Icon(Icons.content_paste_rounded, size: 20),
+label: const Text('Pegar código'),
+),
+),
+if (state.email.isNotEmpty)
+Text('Lo pediste para ${state.email}.', style: const TextStyle(fontSize: 14)),
 
 const SizedBox(
 height: AppSpacing.lg,
@@ -151,18 +187,7 @@ label: "Nueva contraseña",
 hint: "********",
 prefixIcon: Icons.lock_outline,
 isPassword: true,
-validator: (value) {
-if (value == null ||
-value.isEmpty) {
-return "Ingrese una contraseña";
-}
-
-if (value.length < 8) {
-return "Debe contener al menos 8 caracteres";
-}
-
-return null;
-},
+validator: passwordProblem,
 )
 .animate(delay: 200.ms)
 .fade()
@@ -216,6 +241,12 @@ onPressed: state.isLoading
 
 const SizedBox(
 height: AppSpacing.lg,
+),
+
+TextButton(
+key: const Key('new-code'),
+onPressed: state.isLoading ? null : _askNewCode,
+child: const Text('¿No te llegó o caducó? Pide un código nuevo'),
 ),
 
 OutlinedButton.icon(

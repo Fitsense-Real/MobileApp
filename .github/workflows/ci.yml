@@ -1,0 +1,78 @@
+# Verificacion minima de cada PR del Mobile: analisis, pruebas y compilacion.
+# Sin secretos ni despliegue: no publica APK ni toca el backend.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [generation, develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      # The toolchain this branch was validated with; fail fast on any other.
+      - name: Versiones (Flutter 3.50.1 / Dart 3.14.0)
+        run: |
+          flutter --version
+          dart --version
+          flutter --version | grep -q '^Flutter 3\.50\.1 ' || { echo 'Se esperaba Flutter 3.50.1'; exit 1; }
+          dart --version 2>&1 | grep -q 'Dart SDK version: 3\.14\.0 ' || { echo 'Se esperaba Dart 3.14.0'; exit 1; }
+
+      - name: Dependencias
+        run: flutter pub get
+
+      # Errors, warnings and info notices are all fatal again (material_ui migration).
+      - name: Analisis
+        run: flutter analyze
+
+      - name: Pruebas
+        run: flutter test
+
+      - name: Compilacion web
+        run: flutter build web --release
+
+      - name: Compilacion Android (APK debug)
+        run: flutter build apk --debug
+
+      # Staging build (KORA_ENV=develop): a separate app, pe.fit.kora.staging,
+      # named "Kora Staging", on the Backend develop in Render.
+      - name: Compilacion Android staging (APK debug, KORA_ENV=develop)
+        run: |
+          flutter build apk --debug --dart-define=KORA_ENV=develop
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging build/app/outputs/flutter-apk/app-debug.apk | tee badging.txt | grep -E "^package:|application-label:"
+          grep -q "package: name='pe.fit.kora.staging'" badging.txt
+          grep -q "application-label:'Kora Staging'" badging.txt
+
+      # The release guard (android/app/build.gradle.kts) refuses, before compiling:
+      # staging pointing at another backend or at production, production pointing
+      # at another backend and a release without KORA_ENV.
+      - name: Guard de release por entorno
+        run: |
+          check() { msg="$1"; shift; if flutter build apk --release "$@" > guard.log 2>&1; then echo "Se compilo y debia rechazarse: $*"; exit 1; fi; grep -q "$msg" guard.log || { tail -30 guard.log; echo "Falta el mensaje: $msg"; exit 1; }; echo "Rechazado como debe: $msg"; }
+          check "KORA_ENV=develop solo usa" --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://kora-staging.example.org
+          check "no puede usar el servidor de produccion" --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://api.koralabs.fit
+          check "KORA_ENV=production solo usa" --dart-define=KORA_ENV=production --dart-define=API_BASE_URL=https://kora-staging.example.org
+          check "Falta --dart-define=KORA_ENV" --dart-define=API_BASE_URL=https://api.koralabs.fit
