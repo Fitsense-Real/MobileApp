@@ -10,8 +10,8 @@ import '../config/kora_environment.dart';
 ///   the local backend by default (`10.0.2.2` on the Android emulator,
 ///   `localhost` elsewhere). Plain HTTP is allowed. Without `KORA_ENV`, debug
 ///   and profile builds are `generation`.
-/// - **develop** (deployed tests, Render): `API_BASE_URL` is mandatory and must
-///   be a public `https://` URL that is not production's. No fallback.
+/// - **develop** (deployed tests, Render): always
+///   `https://kora-backend-staging.onrender.com`; another URL is refused.
 /// - **production** (Railway, Google Play): always `https://api.koralabs.fit`.
 ///
 /// A release build without `KORA_ENV`, or with an invalid URL, shows a
@@ -73,15 +73,14 @@ class ApiConfig {
         final local = resolve(defined: value, release: release, web: web, platform: platform, allowInsecure: allowInsecure);
         return ApiConfig._(local.baseUrl, local.problem, environment: local.isValid ? env : null);
       case KoraEnvironment.develop:
-        if (value.isEmpty) {
-          return const ApiConfig._('', 'Falta API_BASE_URL: la dirección HTTPS del Backend develop (Render). Sin ella, la versión de pruebas no se conecta a ningún servidor.');
-        }
+        if (value.isEmpty) return const ApiConfig._(KoraEnvironment.stagingApiBaseUrl, null, environment: KoraEnvironment.develop);
         final url = normalizeApiBaseUrl(value);
-        // Always the release rules (HTTPS, never local), also in a debug build.
-        final checked = resolve(defined: url, release: true, web: web, platform: platform);
-        if (!checked.isValid) return ApiConfig._('', checked.problem);
-        if (KoraEnvironment.isProductionHost(Uri.parse(url).host)) {
-          return ApiConfig._('', 'La versión de pruebas no puede usar el servidor de producción: ${Uri.parse(url).host}');
+        final host = Uri.tryParse(url)?.host ?? '';
+        if (KoraEnvironment.isProductionHost(host)) {
+          return ApiConfig._('', 'La versión de pruebas no puede usar el servidor de producción: $host');
+        }
+        if (url != KoraEnvironment.stagingApiBaseUrl) {
+          return ApiConfig._('', 'La versión de pruebas solo usa ${KoraEnvironment.stagingApiBaseUrl}: $value');
         }
         return ApiConfig._(url, null, environment: env);
       case KoraEnvironment.production:

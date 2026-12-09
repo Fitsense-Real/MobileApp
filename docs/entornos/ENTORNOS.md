@@ -5,7 +5,7 @@ Cada compilación declara su entorno con `--dart-define=KORA_ENV=…` y la app l
 | Entorno | Para qué | Backend | Base de datos (detrás del Backend) | App Android |
 |---|---|---|---|---|
 | `generation` | Desarrollo local, depuración, hot reload | Spring Boot local | Neon de desarrollo | `pe.fit.kora` · «Kora» |
-| `develop` | Pruebas desplegadas en emuladores y teléfonos | Backend `develop` en **Render** (HTTPS) | Neon `staging` | `pe.fit.kora.staging` · «Kora Staging», con la banda «PRUEBAS» |
+| `develop` | Pruebas desplegadas en emuladores y teléfonos | `https://kora-backend-staging.onrender.com` (Render) | Neon `staging` | `pe.fit.kora.staging` · «Kora Staging», con la banda «PRUEBAS» |
 | `production` | Usuarios reales y Google Play | `https://api.koralabs.fit` (Railway) | PostgreSQL de Railway | `pe.fit.kora` · «Kora» |
 
 Mobile **nunca** se conecta a una base de datos: solo al Backend de su entorno.
@@ -23,12 +23,14 @@ La app añade `/api/v1` si la URL no lo trae y nunca lo duplica: `https://servic
 
 ### `develop`
 
-- La URL es **obligatoria**: la URL `https://` que asigne Render.
+- Usa siempre `https://kora-backend-staging.onrender.com/api/v1`. Está fijada en la app (`KoraEnvironment.stagingApiBaseUrl`), igual que la de producción.
+- `API_BASE_URL` puede omitirse. Si se pasa, debe ser esa misma URL, con o sin `/api/v1`.
 - Se rechazan:
+  - cualquier otro servidor, también otro de Render;
   - HTTP;
-  - `localhost`, el emulador y las redes privadas, también en debug;
-  - `api.koralabs.fit`, `koralabs.fit` y `www.koralabs.fit`.
-- **Sin URL, la app no arranca:** muestra «Kora no está configurada». Nunca usa la de producción ni la local en su lugar.
+  - las direcciones locales;
+  - los dominios de producción.
+- Nunca usa la URL de producción ni la local como respaldo.
 
 ### `production`
 
@@ -55,16 +57,16 @@ adb reverse tcp:8080 tcp:8080
 flutter run --dart-define=API_BASE_URL=http://localhost:8080/api/v1
 ```
 
-**develop**, contra Render, en un emulador o teléfono, con hot reload:
+**develop**, contra Render, en un emulador o teléfono, con hot reload. `API_BASE_URL` es opcional porque la URL está fijada:
 
 ```bash
-flutter run --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://<servicio>.onrender.com
+flutter run --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://kora-backend-staging.onrender.com
 ```
 
 **APK de pruebas para instalar en teléfonos.** Necesita el SDK de Android; no publica nada:
 
 ```bash
-KORA_STAGING_API_URL=https://<servicio>.onrender.com tool/staging/compilar_apk_staging.sh
+tool/staging/compilar_apk_staging.sh
 ```
 
 ```bash
@@ -74,7 +76,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 **Comprobación de la configuración de pruebas**, sin compilar:
 
 ```bash
-KORA_STAGING_API_URL=https://<servicio>.onrender.com tool/staging/verificar_parametros_staging.sh
+tool/staging/verificar_parametros_staging.sh
 ```
 
 **production**. Solo cuando se autorice; no se compila ni se publica ahora:
@@ -95,7 +97,7 @@ tool/release/verificar_parametros_play.sh
 
 Toda versión release declara `KORA_ENV=develop` o `KORA_ENV=production`. Gradle bloquea la compilación en estos casos:
 
-- `develop` sin URL, con HTTP, local o apuntando a producción;
+- `develop` con una URL distinta de `kora-backend-staging.onrender.com`, incluida la de producción;
 - `develop` enlazando la página de eliminación de koralabs.fit;
 - `production` con una URL distinta de `api.koralabs.fit`;
 - un AAB de Google Play que no sea `production`.
@@ -126,9 +128,27 @@ Además, la app de pruebas es otra aplicación (`pe.fit.kora.staging`), y Androi
 - No recibe notificaciones destinadas a usuarios reales.
 - Para probar push en staging habría que registrar `pe.fit.kora.staging` en Firebase. Queda fuera de alcance y no se ha hecho.
 
+## Estado (09/12/2026)
+
+Prueba de extremo a extremo de Mobile `develop` contra Render, con la configuración y los repositorios reales de la app y cuentas sintéticas `@audit.local`.
+
+**Funciona:**
+- salud del servicio;
+- registro e inicio de sesión;
+- perfil escrito y leído de nuevo tras otro inicio de sesión;
+- catálogo;
+- consentimientos y métricas;
+- retirada del estudio;
+- eliminación de la cuenta: 403 con contraseña incorrecta y 200 con la correcta;
+- cierre de sesión;
+- 401 con un token anterior, uno inválido o ninguno.
+
+La app solo contactó `kora-backend-staging.onrender.com`.
+
 ## Pendientes
 
-1. **URL de Render del Backend `develop`.** Al 08/12/2026 no existe ninguna en los repositorios. No se ha inventado.
-2. **Prueba de extremo a extremo** de Mobile `develop` contra Render y Neon `staging`. Se hace con cuentas sintéticas en cuanto exista la URL.
-3. **Página de eliminación de pruebas.** Opcional; no existe.
-4. **Recuperación de contraseña en staging.** Depende del correo del Backend `develop`. La opción sigue tras `PASSWORD_RECOVERY_ENABLED`, como antes.
+1. **Documentos legales en staging.** El Backend `develop` no publica ningún documento (`GET /legal-documents` → `[]`). Con la opción A, el **registro desde la app queda cerrado** hasta que staging publique los tres documentos (pueden ser sintéticos). Corresponde al Backend.
+2. **Generación y adaptación con IA en staging.** No se probaron: requieren autorizar el proveedor y sus costes. Sin plan no hay sesiones, historial ni adherencia que comprobar.
+3. **APK de pruebas.** Requiere el SDK de Android y aceptar sus licencias en la computadora que compile. La CI ya compila el APK de depuración y comprueba que es `pe.fit.kora.staging` «Kora Staging».
+4. **Página de eliminación de pruebas.** Opcional; no existe.
+5. **Recuperación de contraseña en staging.** Depende del correo del Backend `develop` y sigue tras `PASSWORD_RECOVERY_ENABLED`.

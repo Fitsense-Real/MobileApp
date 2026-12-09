@@ -1,4 +1,4 @@
-// The three environments of Kora (KORA_ENV): generation (local backend), develop (Render, HTTPS, mandatory URL)
+// The three environments of Kora (KORA_ENV): generation (local backend), develop (only the Render staging API)
 // and production (only https://api.koralabs.fit). No environment falls back to another one, an invalid URL is
 // refused, and a session obtained from one backend is never reused with another.
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -11,7 +11,7 @@ import 'package:fitsense_mobile/core/config/kora_environment.dart';
 import 'package:fitsense_mobile/core/storage/storage_partition.dart';
 import 'package:fitsense_mobile/core/storage/token_storage.dart';
 
-const render = 'https://kora-backend-develop.onrender.com';
+const render = 'https://kora-backend-staging.onrender.com';
 
 /// Set by tool/staging/verificar_parametros_staging.sh (KORA_ENV=develop and the Render URL).
 const stagingCheck = bool.fromEnvironment('KORA_STAGING_CHECK');
@@ -50,17 +50,25 @@ void main() {
       expect(config('develop', render).environment, KoraEnvironment.develop);
     });
 
-    test('without the URL it fails explicitly: no fallback to production nor to a local backend', () {
+    test('without API_BASE_URL it uses its own Render API: never production nor a local backend', () {
       for (final release in [true, false]) {
         final c = config('develop', '', release);
-        expect(c.isValid, isFalse);
-        expect(c.baseUrl, isEmpty);
-        expect(c.problem, contains('API_BASE_URL'));
+        expect(c.isValid, isTrue);
+        expect(c.baseUrl, KoraEnvironment.stagingApiBaseUrl);
+        expect(c.baseUrl, isNot(KoraEnvironment.productionApiBaseUrl));
+      }
+    });
+
+    test('any other HTTPS backend is refused: develop talks only to kora-backend-staging.onrender.com', () {
+      for (final url in ['https://kora-backend-develop.onrender.com', 'https://otro.onrender.com/api/v1', 'https://staging.example.org']) {
+        final c = config('develop', url);
+        expect(c.isValid, isFalse, reason: url);
+        expect(c.problem, contains(KoraEnvironment.stagingApiBaseUrl), reason: url);
       }
     });
 
     test('HTTP, local, emulator and private addresses are refused, also in a debug build', () {
-      for (final url in ['http://kora-backend-develop.onrender.com', 'https://localhost:8080', 'https://10.0.2.2:8080/api/v1', 'https://192.168.1.20/api/v1', 'https://127.0.0.1']) {
+      for (final url in ['http://kora-backend-staging.onrender.com', 'https://localhost:8080', 'https://10.0.2.2:8080/api/v1', 'https://192.168.1.20/api/v1', 'https://127.0.0.1']) {
         expect(config('develop', url).isValid, isFalse, reason: url);
         expect(config('develop', url, false).isValid, isFalse, reason: '$url (debug)');
       }
@@ -117,7 +125,7 @@ void main() {
     });
 
     test('invalid URLs are refused', () {
-      for (final url in ['kora-backend-develop.onrender.com', 'https://', '::nonsense::']) {
+      for (final url in ['kora-backend-staging.onrender.com', 'https://', '::nonsense::']) {
         expect(config('develop', url).isValid, isFalse, reason: url);
       }
     });
@@ -197,12 +205,13 @@ void main() {
   });
 
   group('staging build parameters (tool/staging/verificar_parametros_staging.sh)', () {
-    test('Flutter hands KORA_ENV=develop and the Render URL to the app: HTTPS, not production, push off', () {
+    test('Flutter hands KORA_ENV=develop to the app: the Render staging API, HTTPS, not production, push off', () {
       final c = ApiConfig.current;
       // ignore: avoid_print
       print('KORA_ENV=${c.environment?.name} · API=${c.baseUrl} · push=${c.environment?.pushEnabled} · enlace web de eliminación="${AppLinks.accountDeletionWebUrl}"');
       expect(c.isValid, isTrue, reason: c.problem);
       expect(c.environment, KoraEnvironment.develop);
+      expect(c.baseUrl, KoraEnvironment.stagingApiBaseUrl);
       expect(Uri.parse(c.baseUrl).scheme, 'https');
       expect(KoraEnvironment.isProductionHost(Uri.parse(c.baseUrl).host), isFalse);
       expect(c.environment!.pushEnabled, isFalse);

@@ -4,16 +4,17 @@
 # No publica nada y no usa nunca la API de producción. Ver docs/entornos/ENTORNOS.md.
 #
 # Uso (desde la raíz del repositorio, en una computadora con el SDK de Android):
-#   KORA_STAGING_API_URL=https://<servicio>.onrender.com tool/staging/compilar_apk_staging.sh
+#   tool/staging/compilar_apk_staging.sh
+# La API es siempre https://kora-backend-staging.onrender.com (fijada en la app; otra se rechaza).
 #
 # Opcionales: KORA_PRIVACY_POLICY_URL (política, informativa) y KORA_STAGING_DELETION_WEB_URL (solo si existe
 # una página de eliminación conectada al Backend de PRUEBAS; la de koralabs.fit es de producción y se rechaza).
 set -euo pipefail
 
-url="${KORA_STAGING_API_URL:-}"
+url="${KORA_STAGING_API_URL:-https://kora-backend-staging.onrender.com}"
 host=$(printf '%s' "$url" | sed -E 's#^https://([^/:]+).*#\1#' | tr 'A-Z' 'a-z')
 falta=()
-[[ "$url" == https://* ]] || falta+=("KORA_STAGING_API_URL=https://... (la URL que asigne Render al Backend develop; no se inventa)")
+[[ "${url%/}" == "https://kora-backend-staging.onrender.com" || "${url%/}" == "https://kora-backend-staging.onrender.com/api/v1" ]] || falta+=("KORA_STAGING_API_URL debe ser https://kora-backend-staging.onrender.com (la única API de pruebas)")
 case "$host" in api.koralabs.fit|koralabs.fit|www.koralabs.fit) falta+=("KORA_STAGING_API_URL apunta a producción ($host): la versión de pruebas nunca la usa");; esac
 case "$host" in localhost|127.*|10.*|192.168.*|10.0.2.2) falta+=("KORA_STAGING_API_URL no puede ser una dirección local ($host)");; esac
 if [[ -n "${KORA_STAGING_DELETION_WEB_URL:-}" ]]; then

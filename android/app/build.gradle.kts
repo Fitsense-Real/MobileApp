@@ -61,6 +61,8 @@ val koraEnv = dartDefines()["KORA_ENV"].orEmpty().trim().lowercase()
 val stagingBuild = koraEnv == "develop"
 /** The only production API (KoraEnvironment.productionApiBaseUrl). */
 val productionApiBaseUrl = "https://api.koralabs.fit/api/v1"
+/** The only staging API, Backend develop on Render (KoraEnvironment.stagingApiBaseUrl). */
+val stagingApiBaseUrl = "https://kora-backend-staging.onrender.com/api/v1"
 val productionHosts = setOf("api.koralabs.fit", "koralabs.fit", "www.koralabs.fit")
 
 // Firebase configuration for push (kora-fitpe). Applied only when the file is
@@ -100,14 +102,14 @@ gradle.taskGraph.whenReady {
         // Production talks only to api.koralabs.fit (fixed in the app); another URL is refused.
         "production" -> if (url.isNotEmpty() && normalized(url) != productionApiBaseUrl)
             problems += "KORA_ENV=production solo usa $productionApiBaseUrl; API_BASE_URL=$url no esta permitido."
-        // Deployed tests (Render): their own public HTTPS URL, never local, never production.
+        // Deployed tests: only the Backend develop on Render (fixed in the app); never production.
         "develop" -> when {
-            url.isEmpty() -> problems += "Falta --dart-define=API_BASE_URL=https://... (URL HTTPS del backend develop en Render)."
+            url.isEmpty() -> Unit
             uri == null || uri.host.isNullOrEmpty() -> problems += "API_BASE_URL no es una URL valida: $url"
             uri.scheme != "https" -> problems += "API_BASE_URL debe usar https:// en release: $url"
             isLocalHost(uri.host) -> problems += "API_BASE_URL no puede ser una direccion local o del emulador en release: ${uri.host}"
             uri.host.lowercase() in productionHosts -> problems += "KORA_ENV=develop no puede usar el servidor de produccion (${uri.host})."
-            isTestHost(uri.host) && !testUrlAllowed -> problems += "API_BASE_URL usa un dominio reservado de prueba (${uri.host}); solo se admite con -Pkora.testBackendUrl=true y nunca para Play."
+            normalized(url) != stagingApiBaseUrl -> problems += "KORA_ENV=develop solo usa $stagingApiBaseUrl; API_BASE_URL=$url no esta permitido."
         }
         "" -> problems += "Falta --dart-define=KORA_ENV=develop (pruebas) o KORA_ENV=production: una version release siempre declara su entorno."
         "generation" -> problems += "KORA_ENV=generation es solo para desarrollo local (flutter run); una version release usa develop o production."
