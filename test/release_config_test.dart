@@ -70,7 +70,7 @@ void main() {
     });
 
     test('a staging backend is never accepted by the production build', () {
-      for (final other in ['https://kora-backend-develop.onrender.com/api/v1', 'https://staging.example.org']) {
+      for (final other in [KoraEnvironment.stagingApiBaseUrl, 'https://kora-backend-staging.onrender.com', 'https://staging.example.org']) {
         expect(ApiConfig.forEnvironment(environment: 'production', defined: other, release: true, web: false, platform: TargetPlatform.android).isValid,
             isFalse, reason: other);
       }

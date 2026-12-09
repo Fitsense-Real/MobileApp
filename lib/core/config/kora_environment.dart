@@ -5,7 +5,7 @@
 /// | Environment | Backend | API_BASE_URL |
 /// |---|---|---|
 /// | `generation` | Local Spring Boot (development Neon behind it) | Optional; local (`10.0.2.2` / `localhost`) or any URL, HTTP allowed |
-/// | `develop` | Backend `develop` on Render (Neon `staging` behind it) | **Mandatory**, public `https://`, never local, never production |
+/// | `develop` | Backend `develop` on Render (Neon `staging` behind it) | Fixed: `https://kora-backend-staging.onrender.com`; another value is refused |
 /// | `production` | `https://api.koralabs.fit` (Railway) | Fixed; another value is refused |
 ///
 /// Without `KORA_ENV`, a debug or profile build is `generation` (what
@@ -18,6 +18,10 @@ enum KoraEnvironment {
 
   /// The production API, the only one a production build may use.
   static const productionApiBaseUrl = 'https://api.koralabs.fit/api/v1';
+
+  /// The staging API (Backend `develop` on Render, Neon `staging` behind it),
+  /// the only one a `develop` build may use.
+  static const stagingApiBaseUrl = 'https://kora-backend-staging.onrender.com/api/v1';
 
   /// Hosts that belong to production (the API and the public web, whose
   /// deletion page talks to the production backend). A `develop` build never

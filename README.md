@@ -15,7 +15,7 @@ Cada compilación declara su entorno con `--dart-define=KORA_ENV=…`. Detalle e
 | Entorno | Backend | Comando |
 |---|---|---|
 | `generation` (local) | Spring Boot local (Neon de desarrollo) | `flutter run` |
-| `develop` (pruebas) | Backend `develop` en Render, HTTPS (Neon `staging`); app «Kora Staging» (`pe.fit.kora.staging`) | `flutter run --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://<servicio>.onrender.com` |
+| `develop` (pruebas) | `https://kora-backend-staging.onrender.com` (Neon `staging`); app «Kora Staging» (`pe.fit.kora.staging`) | `flutter run --dart-define=KORA_ENV=develop` |
 | `production` | `https://api.koralabs.fit` (Railway) | `--dart-define=KORA_ENV=production` |
 
 ```bash
