@@ -1,0 +1,160 @@
+# Kora Staging (pe.fit.kora.staging, KORA_ENV=develop, Backend en Render): APK de pruebas para Firebase App
+# Distribution (docs/distribucion/APP_DISTRIBUTION_STAGING.md). No usa Google Play.
+#
+# - Cada push a develop (y cada PR hacia develop) COMPILA y VERIFICA el APK y lo deja como artefacto de la ejecución (solo para quien tenga
+#   acceso al repositorio). Nunca lo distribuye.
+# - La CARGA a Firebase App Distribution solo ocurre al ejecutar el flujo a mano (workflow_dispatch) con
+#   «subir_a_firebase», y pasa por el entorno de GitHub «firebase-staging» (con aprobación obligatoria si se
+#   configura así). Requiere la clave de firma de staging: un APK firmado con una clave temporal nunca se distribuye.
+# Sin secretos en el repositorio: la clave, sus contraseñas y la cuenta de servicio viven en GitHub Secrets.
+name: Kora Staging APK
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      subir_a_firebase:
+        description: Subir el APK a Firebase App Distribution (Kora Staging)
+        type: boolean
+        default: false
+      grupos:
+        description: Grupos de evaluadores de App Distribution (separados por comas; deben existir en Firebase)
+        type: string
+        default: kora-internal
+      recuperacion_contrasena:
+        description: Mostrar la recuperación de contraseña (solo si el Backend de staging ya envía los correos)
+        type: boolean
+        default: false
+      notas:
+        description: Notas de la versión
+        type: string
+        default: Kora Staging - pruebas de integración
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kora-staging-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      firmado: ${{ steps.firma.outputs.firmado }}
+      apk: ${{ steps.apk.outputs.nombre }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The release guard (android/app/build.gradle.kts) requires JDK 21 for release builds.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Dependencias, analisis y pruebas
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Entorno de la version (KORA_ENV=develop, solo Render)
+        run: tool/staging/verificar_parametros_staging.sh
+
+      # Stable staging signing key from GitHub Secrets (separate from production's). Without it the APK is signed
+      # with the runner's temporary debug key: fine to check the build, never distributed (it could not be updated).
+      - name: Firma de staging
+        id: firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KORA_STAGING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KORA_STAGING_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KORA_STAGING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KORA_STAGING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kora-staging.jks"
+            { echo "storeFile=$RUNNER_TEMP/kora-staging.jks"; echo "storePassword=$KEYSTORE_PASSWORD"; echo "keyAlias=$KEY_ALIAS"; echo "keyPassword=$KEY_PASSWORD"; } > android/key.properties
+            echo "firmado=true" >> "$GITHUB_OUTPUT"
+            echo "APK firmado con la clave de staging."
+          else
+            echo "firmado=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Sin la clave de staging (KORA_STAGING_KEYSTORE_*): el APK se firma con una clave temporal y no se puede distribuir."
+          fi
+
+      # versionCode = run number of this workflow: always increasing, so each distribution updates the previous one.
+      - name: Compilacion (release, KORA_ENV=develop)
+        run: |
+          flutter build apk --release \
+            --dart-define=KORA_ENV=develop \
+            ${{ inputs.recuperacion_contrasena && '--dart-define=PASSWORD_RECOVERY_ENABLED=true' || '' }} \
+            --build-number=${{ github.run_number }}
+
+      - name: Verificacion del APK (paquete, nombre, version y firma)
+        id: apk
+        run: |
+          apk=$(ls build/app/outputs/flutter-apk/*-release.apk | head -1)
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$build_tools/aapt2" dump badging "$apk" | tee badging.txt | grep -E "^package:|application-label:"
+          grep -q "package: name='pe.fit.kora.staging'" badging.txt
+          grep -q "application-label:'Kora Staging'" badging.txt
+          grep -q "versionCode='${{ github.run_number }}'" badging.txt
+          "$build_tools/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          version=$(grep -oE "versionName='[^']+'" badging.txt | cut -d"'" -f2)
+          nombre="kora-staging-${version}-${{ github.run_number }}.apk"
+          mv "$apk" "build/$nombre"
+          sha256sum "build/$nombre"
+          echo "nombre=$nombre" >> "$GITHUB_OUTPUT"
+          rm -f android/key.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.nombre }}
+          path: build/${{ steps.apk.outputs.nombre }}
+          retention-days: 14
+          if-no-files-found: error
+
+  firebase:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.subir_a_firebase
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Configure required reviewers for this environment in Settings → Environments.
+    environment: firebase-staging
+    steps:
+      - name: Requisitos
+        env:
+          APP_ID: ${{ vars.FIREBASE_APP_ID_STAGING }}
+          CREDENCIALES: ${{ secrets.FIREBASE_APP_DISTRIBUTION_SA }}
+        run: |
+          [ "${{ needs.build.outputs.firmado }}" = "true" ] || { echo "El APK no tiene la firma de staging: no se distribuye."; exit 1; }
+          [ -n "$CREDENCIALES" ] || { echo "Falta el secreto FIREBASE_APP_DISTRIBUTION_SA (cuenta de servicio de kora-fitpe)."; exit 1; }
+          # The staging app, never production's (1:201817196613:android:9887754ad67c85cd5f3b2c is pe.fit.kora).
+          [[ "$APP_ID" == 1:201817196613:android:* ]] || { echo "Falta la variable FIREBASE_APP_ID_STAGING (app pe.fit.kora.staging de kora-fitpe)."; exit 1; }
+          [ "$APP_ID" != "1:201817196613:android:9887754ad67c85cd5f3b2c" ] || { echo "FIREBASE_APP_ID_STAGING es el App ID de produccion (pe.fit.kora): no se usa para staging."; exit 1; }
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.apk }}
+
+      - name: Subida a Firebase App Distribution
+        env:
+          APP_ID: ${{ vars.FIREBASE_APP_ID_STAGING }}
+          CREDENCIALES: ${{ secrets.FIREBASE_APP_DISTRIBUTION_SA }}
+          GRUPOS: ${{ inputs.grupos }}
+          NOTAS: ${{ inputs.notas }}
+        run: |
+          printf '%s' "$CREDENCIALES" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@14.27.0 appdistribution:distribute "${{ needs.build.outputs.apk }}" \
+            --project kora-fitpe --app "$APP_ID" --groups "$GRUPOS" --release-notes "$NOTAS"
+          rm -f "$RUNNER_TEMP/sa.json"

@@ -52,7 +52,12 @@ Se llega desde Perfil → Cuenta → Participación y privacidad, o desde Perfil
   - distingue `DELETED` de `PENDING`;
   - cierra la sesión y borra los datos locales de esa cuenta.
 
-## Versión para Google Play
+## Distribución (Firebase App Distribution)
+
+Kora **no se publica en Google Play**. Los APK se distribuyen con Firebase App Distribution (proyecto `kora-fitpe`). Detalle en [`docs/distribucion/APP_DISTRIBUTION_STAGING.md`](docs/distribucion/APP_DISTRIBUTION_STAGING.md).
+
+- **Kora Staging** (`pe.fit.kora.staging`, `KORA_ENV=develop`): el flujo `.github/workflows/kora-staging-apk.yml` compila y verifica el APK en cada push a `develop` y lo sube a App Distribution solo al ejecutarlo a mano, con aprobación.
+- **Kora** (`pe.fit.kora`, `KORA_ENV=production`): pendiente. Parámetros:
 
 | Parámetro (`--dart-define`) | Valor |
 |---|---|
@@ -61,9 +66,7 @@ Se llega desde Perfil → Cuenta → Participación y privacidad, o desde Perfil
 | `ACCOUNT_DELETION_WEB_URL` | `https://koralabs.fit/eliminar-cuenta.html` |
 | `PRIVACY_POLICY_URL` | `https://koralabs.fit/privacidad.html` |
 
-`tool/release/verificar_parametros_play.sh` comprueba esos valores sin compilar ni publicar. Gradle bloquea el AAB si falta alguno, si falta la clave de subida (`android/key.properties`, que no se versiona) o si falta `google-services.json`.
-
-Más detalles en [`docs/preparacion_google_play/`](docs/preparacion_google_play) y [`docs/distribucion/`](docs/distribucion).
+`tool/release/verificar_parametros_play.sh` comprueba esos valores sin compilar. Las protecciones de Gradle siguen activas: HTTPS, sin `localhost` y `KORA_ENV` obligatorio en release.
 
 ## Documentación
 
