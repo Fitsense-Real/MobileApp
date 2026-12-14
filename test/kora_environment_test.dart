@@ -109,6 +109,15 @@ void main() {
         expect(c.baseUrl, isEmpty, reason: url);
       }
     });
+
+    test('the compile-time production path (ApiConfig.forProduction) applies the same rules', () {
+      expect(ApiConfig.forProduction('').baseUrl, production);
+      expect(ApiConfig.forProduction('').environment, KoraEnvironment.production);
+      expect(ApiConfig.forProduction('https://api.koralabs.fit').baseUrl, production);
+      for (final url in ['$render/api/v1', 'http://localhost:8080/api/v1', 'http://10.0.2.2:8080/api/v1']) {
+        expect(ApiConfig.forProduction(url).isValid, isFalse, reason: url);
+      }
+    });
   });
 
   group('explicit selection', () {

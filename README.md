@@ -54,10 +54,11 @@ Se llega desde Perfil → Cuenta → Participación y privacidad, o desde Perfil
 
 ## Distribución (Firebase App Distribution)
 
-Kora **no se publica en Google Play**. Los APK se distribuyen con Firebase App Distribution (proyecto `kora-fitpe`). Detalle en [`docs/distribucion/APP_DISTRIBUTION_STAGING.md`](docs/distribucion/APP_DISTRIBUTION_STAGING.md).
+Kora **no se publica en Google Play**. Las versiones oficiales se distribuyen con Firebase App Distribution (proyecto `kora-fitpe`) **solo desde `main`**: `develop` no se distribuye por Firebase. Detalle en [`docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md`](docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md).
 
-- **Kora Staging** (`pe.fit.kora.staging`, `KORA_ENV=develop`): el flujo `.github/workflows/kora-staging-apk.yml` compila y verifica el APK en cada push a `develop` y lo sube a App Distribution solo al ejecutarlo a mano, con aprobación.
-- **Kora** (`pe.fit.kora`, `KORA_ENV=production`): pendiente. Parámetros:
+- **Kora** (`pe.fit.kora`, `KORA_ENV=production`): el flujo `.github/workflows/kora-produccion-apk.yml` se ejecuta solo a mano y sobre `main`. Firma con la clave permanente y verifica paquete, firma, versión y URL. Sube a App Distribution solo tras la aprobación manual del entorno `firebase-produccion`. Pendiente de la clave permanente y de la configuración de GitHub.
+- **Kora Staging** (`pe.fit.kora.staging`, `KORA_ENV=develop`): solo se compila en local para las pruebas del equipo (`tool/staging/compilar_apk_staging.sh`); no se distribuye.
+- Parámetros de la versión oficial:
 
 | Parámetro (`--dart-define`) | Valor |
 |---|---|

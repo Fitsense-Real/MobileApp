@@ -15,7 +15,8 @@ la #13 en Android (Samsung SM-A145M o emulador; `PRUEBA_ACTUALIZACION_SAMSUNG.md
 
 | Documento | Para qué |
 |---|---|
-| `DISTRIBUCION_BETA.md` | Firebase App Distribution: requisitos, compilar y distribuir, instalación de los evaluadores y actualizaciones |
+| `APP_DISTRIBUTION_PRODUCCION.md` | **Vigente.** Firebase App Distribution solo desde `main`: flujo de GitHub Actions, clave permanente, secretos, aprobación manual, versiones y requisitos de la primera distribución. `develop` no se distribuye |
+| `DISTRIBUCION_BETA.md` | Antecedente (beta local). La distribución oficial usa el flujo desde `main` (`APP_DISTRIBUTION_PRODUCCION.md`). Firebase App Distribution: requisitos, compilar y distribuir, instalación de los evaluadores y actualizaciones |
 | `../../tool/beta/distribuir_beta.sh` | Compila la beta firmada y la distribuye. Se niega si falta la clave, la URL https, el identificador o las páginas |
 | `INVENTARIO_PLAY_CONSOLE.md` | Qué está cumplido y qué falta: políticas, seguridad de los datos (borrador), declaración de salud, ficha (borradores de descripción y capturas 1080 × 1920) y credenciales del revisor |
 | `CONEXION_BACKEND_PRODUCCION.md` | Requisitos del backend desplegado, cómo compilar contra él, entornos y prueba de humo |

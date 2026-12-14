@@ -63,7 +63,7 @@ flutter run --dart-define=API_BASE_URL=http://localhost:8080/api/v1
 flutter run --dart-define=KORA_ENV=develop --dart-define=API_BASE_URL=https://kora-backend-staging.onrender.com
 ```
 
-**APK de pruebas para instalar en teléfonos.** Para distribuirlo a evaluadores se usa GitHub Actions y Firebase App Distribution ([`docs/distribucion/APP_DISTRIBUTION_STAGING.md`](../distribucion/APP_DISTRIBUTION_STAGING.md)). En local necesita el SDK de Android y no publica nada:
+**APK de pruebas para instalar en teléfonos del equipo.** `develop` **no se distribuye por Firebase**: solo las versiones oficiales desde `main` ([`docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md`](../distribucion/APP_DISTRIBUTION_PRODUCCION.md)). En local necesita el SDK de Android y no publica nada:
 
 ```bash
 tool/staging/compilar_apk_staging.sh

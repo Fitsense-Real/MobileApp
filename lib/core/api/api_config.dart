@@ -38,14 +38,30 @@ class ApiConfig {
   static const _allowInsecure = bool.fromEnvironment('ALLOW_INSECURE_API');
 
   /// The configuration of this build.
-  static final ApiConfig current = forEnvironment(
-    environment: _environment,
-    defined: _defined,
-    release: kReleaseMode,
-    web: kIsWeb,
-    platform: defaultTargetPlatform,
-    allowInsecure: _allowInsecure,
-  );
+  ///
+  /// `KORA_ENV=production` is decided at compile time: a production build only
+  /// contains [forProduction], so the compiler leaves out the other
+  /// environments' rules and addresses (Render, the local backend) altogether.
+  static final ApiConfig current = _environment == 'production'
+      ? forProduction(_defined)
+      : forEnvironment(
+          environment: _environment,
+          defined: _defined,
+          release: kReleaseMode,
+          web: kIsWeb,
+          platform: defaultTargetPlatform,
+          allowInsecure: _allowInsecure,
+        );
+
+  /// Production: always `https://api.koralabs.fit/api/v1`; another
+  /// `API_BASE_URL` is refused (never a staging or local backend).
+  static ApiConfig forProduction(String defined) {
+    final value = defined.trim();
+    if (value.isNotEmpty && normalizeApiBaseUrl(value) != KoraEnvironment.productionApiBaseUrl) {
+      return ApiConfig._('', 'La versión de producción solo usa ${KoraEnvironment.productionApiBaseUrl}: $value');
+    }
+    return const ApiConfig._(KoraEnvironment.productionApiBaseUrl, null, environment: KoraEnvironment.production);
+  }
 
   /// The rules of each environment ([KoraEnvironment]). Pure, so every case
   /// can be tested. No environment falls back to another one's URL.
@@ -84,10 +100,7 @@ class ApiConfig {
         }
         return ApiConfig._(url, null, environment: env);
       case KoraEnvironment.production:
-        if (value.isNotEmpty && normalizeApiBaseUrl(value) != KoraEnvironment.productionApiBaseUrl) {
-          return ApiConfig._('', 'La versión de producción solo usa ${KoraEnvironment.productionApiBaseUrl}: $value');
-        }
-        return ApiConfig._(KoraEnvironment.productionApiBaseUrl, null, environment: env);
+        return forProduction(value);
     }
   }
 
