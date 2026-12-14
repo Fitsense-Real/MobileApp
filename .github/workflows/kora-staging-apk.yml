@@ -101,14 +101,19 @@ jobs:
 
       - name: Verificacion del APK (paquete, nombre, version y firma)
         id: apk
+        shell: bash
         run: |
+          set -euo pipefail
           apk=$(ls build/app/outputs/flutter-apk/*-release.apk | head -1)
           build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$build_tools/aapt2" dump badging "$apk" | tee badging.txt | grep -E "^package:|application-label:"
           grep -q "package: name='pe.fit.kora.staging'" badging.txt
           grep -q "application-label:'Kora Staging'" badging.txt
           grep -q "versionCode='${{ github.run_number }}'" badging.txt
-          "$build_tools/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          # The signature (scheme and certificate) is shown in the log: the staging key's SHA-256 stays the same in
+          # every build, or testers could not update.
+          "$build_tools/apksigner" verify --verbose --print-certs "$apk" > firma.txt 2>&1 || { cat firma.txt; echo "La firma del APK no se verifica."; exit 1; }
+          grep -E "^Verified using|^Signer #1 certificate" firma.txt || { cat firma.txt; echo "apksigner no informa la firma."; exit 1; }
           version=$(grep -oE "versionName='[^']+'" badging.txt | cut -d"'" -f2)
           nombre="kora-staging-${version}-${{ github.run_number }}.apk"
           mv "$apk" "build/$nombre"
