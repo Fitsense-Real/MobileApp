@@ -151,4 +151,43 @@ La app solo contactó `kora-backend-staging.onrender.com`.
 2. **Generación y adaptación con IA en staging.** No se probaron: requieren autorizar el proveedor y sus costes. Sin plan no hay sesiones, historial ni adherencia que comprobar.
 3. **APK de pruebas.** Requiere el SDK de Android y aceptar sus licencias en la computadora que compile. La CI ya compila el APK de depuración y comprueba que es `pe.fit.kora.staging` «Kora Staging».
 4. **Página de eliminación de pruebas.** Opcional; no existe.
-5. **Recuperación de contraseña en staging.** Depende del correo del Backend `develop` y sigue tras `PASSWORD_RECOVERY_ENABLED`.
+5. **Recuperación de contraseña en staging.** Ver la sección siguiente.
+
+## Recuperación de contraseña
+
+Hay **un solo punto de acceso**: «¿Olvidaste la clave?», en el inicio de sesión.
+
+- **Compilación sin `--dart-define=PASSWORD_RECOVERY_ENABLED=true`:** muestra «La recuperación de contraseña todavía no está disponible…». Es intencional: la opción solo aparece donde el Backend envía correos.
+- **Compilación con la bandera:** abre la pantalla «Enviar código» (`/forgot-password`) y «Ya tengo un código» (`/reset-password`).
+
+**Contrato del Backend** (`PasswordResetController`), usado por el mismo cliente HTTP que el resto de la app:
+
+| Operación | Respuesta |
+|---|---|
+| `POST /api/v1/auth/password-reset/request` con `{email}` | **Siempre 202** con el mismo texto, exista o no la cuenta |
+| `POST /api/v1/auth/password-reset/confirm` con `{token, newPassword}` | 204, o 400 si el código no es válido |
+
+**Para probarla en staging:**
+
+```bash
+flutter run --dart-define=KORA_ENV=develop --dart-define=PASSWORD_RECOVERY_ENABLED=true
+```
+
+Sin `KORA_ENV=develop`, una compilación debug es `generation` y llama al Backend local en el puerto 8080.
+
+**Mensajes:**
+
+| Situación | Mensaje |
+|---|---|
+| Sin conexión | «No pudimos conectarnos. Revisa tu conexión e inténtalo nuevamente». El puerto 8080 solo se menciona en `generation` en modo depuración |
+| 5xx | «El servicio no está disponible temporalmente. Inténtalo más tarde» |
+| 400 al pedir el código | Formato de correo inválido |
+| 401/403 | Rechazo del servicio |
+| 429 | Esperar |
+| Respuesta tardía | Puede que el código ya esté en camino |
+
+**Comportamiento:**
+
+- No hay reintentos automáticos.
+- En staging la app espera hasta 75 s, porque Render despierta el servicio en frío.
+- **Que el correo llegue depende del Backend:** necesita `FITSENSE_PASSWORD_RESET_DELIVERY` y la configuración de Resend en Render. El 202 no garantiza el envío, por diseño (respuesta neutra).
