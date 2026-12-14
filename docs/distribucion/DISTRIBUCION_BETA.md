@@ -1,5 +1,7 @@
 # Distribución beta de Kora (Firebase App Distribution)
 
+> **Vigente desde el 14/12/2026:** las versiones oficiales se distribuyen **solo desde `main`** con el flujo de GitHub Actions descrito en [`APP_DISTRIBUTION_PRODUCCION.md`](APP_DISTRIBUTION_PRODUCCION.md), con la clave permanente y aprobación manual. `develop` no se distribuye por Firebase. `tool/beta/distribuir_beta.sh` queda como alternativa local y se niega fuera de la punta de `main`.
+
 Objetivo: entregar el APK de Kora a un grupo cerrado de evaluadores y enviarles actualizaciones, **sin publicar en Google
 Play**. No se creó ningún proyecto de Firebase ni ninguna clave: este documento y `tool/beta/` dejan todo listo para
 que lo hagas desde tu cuenta.

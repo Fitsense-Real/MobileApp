@@ -5,15 +5,23 @@
 # Uso (desde la raíz del repositorio, en tu computadora):
 #   KORA_ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html \
 #   KORA_PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html \
-#   FIREBASE_APP_ID=1:000000000000:android:0000000000000000 \
+#   FIREBASE_APP_ID=1:201817196613:android:9887754ad67c85cd5f3b2c \
 #   KORA_TESTER_GROUPS=evaluadores \
 #   tool/beta/distribuir_beta.sh notas.txt
 #
-# Ver docs/distribucion/DISTRIBUCION_BETA.md.
+# Ver docs/distribucion/DISTRIBUCION_BETA.md. La vía oficial es el flujo de GitHub Actions desde main
+# (docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md); este script es la alternativa local y solo funciona en la punta de main.
 set -euo pipefail
 
 NOTAS="${1:-}"
 falta=()
+# Solo versiones oficiales desde main (docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md): develop no se distribuye.
+rama=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+[[ "$rama" == "main" ]] || falta+=("estar en la rama main (ahora: $rama); develop y las demás ramas no se distribuyen por Firebase")
+[[ -z "$(git status --porcelain 2>/dev/null)" ]] || falta+=("un árbol de trabajo sin cambios locales (git status)")
+git fetch -q origin main 2>/dev/null && [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]] || falta+=("que HEAD sea la punta actual de origin/main (git pull)")
+# La app existente pe.fit.kora de kora-fitpe; nunca otra.
+[[ -z "${FIREBASE_APP_ID:-}" || "$FIREBASE_APP_ID" == "1:201817196613:android:9887754ad67c85cd5f3b2c" ]] || falta+=("FIREBASE_APP_ID debe ser el de pe.fit.kora (1:201817196613:android:9887754ad67c85cd5f3b2c)")
 [[ -f android/key.properties ]] || falta+=("android/key.properties (tu clave de subida; ver docs/preparacion_google_play/FIRMA_Y_AAB.md)")
 # Beta de la app de producción (pe.fit.kora): siempre KORA_ENV=production, que solo usa https://api.koralabs.fit.
 # La versión de pruebas contra Render es otra app (Kora Staging): tool/staging/compilar_apk_staging.sh.

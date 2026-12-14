@@ -52,7 +52,13 @@ Se llega desde Perfil → Cuenta → Participación y privacidad, o desde Perfil
   - distingue `DELETED` de `PENDING`;
   - cierra la sesión y borra los datos locales de esa cuenta.
 
-## Versión para Google Play
+## Distribución (Firebase App Distribution)
+
+Kora **no se publica en Google Play**. Las versiones oficiales se distribuyen con Firebase App Distribution (proyecto `kora-fitpe`) **solo desde `main`**: `develop` no se distribuye por Firebase. Detalle en [`docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md`](docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md).
+
+- **Kora** (`pe.fit.kora`, `KORA_ENV=production`): el flujo `.github/workflows/kora-produccion-apk.yml` se ejecuta solo a mano y sobre `main`. Firma con la clave permanente y verifica paquete, firma, versión y URL. Sube a App Distribution solo tras la aprobación manual del entorno `firebase-produccion`. Pendiente de la clave permanente y de la configuración de GitHub.
+- **Kora Staging** (`pe.fit.kora.staging`, `KORA_ENV=develop`): solo se compila en local para las pruebas del equipo (`tool/staging/compilar_apk_staging.sh`); no se distribuye.
+- Parámetros de la versión oficial:
 
 | Parámetro (`--dart-define`) | Valor |
 |---|---|
@@ -61,9 +67,7 @@ Se llega desde Perfil → Cuenta → Participación y privacidad, o desde Perfil
 | `ACCOUNT_DELETION_WEB_URL` | `https://koralabs.fit/eliminar-cuenta.html` |
 | `PRIVACY_POLICY_URL` | `https://koralabs.fit/privacidad.html` |
 
-`tool/release/verificar_parametros_play.sh` comprueba esos valores sin compilar ni publicar. Gradle bloquea el AAB si falta alguno, si falta la clave de subida (`android/key.properties`, que no se versiona) o si falta `google-services.json`.
-
-Más detalles en [`docs/preparacion_google_play/`](docs/preparacion_google_play) y [`docs/distribucion/`](docs/distribucion).
+`tool/release/verificar_parametros_play.sh` comprueba esos valores sin compilar. Las protecciones de Gradle siguen activas: HTTPS, sin `localhost` y `KORA_ENV` obligatorio en release.
 
 ## Documentación
 
