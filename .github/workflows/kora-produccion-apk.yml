@@ -84,6 +84,9 @@ jobs:
     # Secrets of the permanent production key. Restrict this environment to the main branch
     # (Settings → Environments → kora-produccion-firma → Deployment branches: main).
     environment: kora-produccion-firma
+    permissions:
+      contents: read
+      actions: read
     outputs:
       apk: ${{ steps.apk.outputs.nombre }}
       version: ${{ steps.apk.outputs.version }}
@@ -93,6 +96,12 @@ jobs:
           [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "La distribución oficial solo se compila desde main (ref: $GITHUB_REF). develop no se distribuye por Firebase."; exit 1; }
 
       - uses: actions/checkout@v4
+
+      # The signing key may only be read from main: refuse to build if the environment allows other branches.
+      - name: Entorno kora-produccion-firma solo para main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tool/release/verificar_entorno_github.sh kora-produccion-firma
 
       - name: El codigo es la punta de main
         run: |
@@ -185,6 +194,7 @@ jobs:
     environment: firebase-produccion
     permissions:
       contents: read
+      actions: read
       id-token: write
     env:
       # pe.fit.kora in the Firebase project kora-fitpe (the existing app; no other app is registered).
@@ -202,6 +212,18 @@ jobs:
           elif [ -n "$CREDENCIALES" ]; then echo "Autenticación: clave JSON de la cuenta de servicio (FIREBASE_APP_DISTRIBUTION_SA)."
           else echo "Falta la autenticación de Firebase: variables FIREBASE_WIF_PROVIDER y FIREBASE_WIF_SERVICE_ACCOUNT (recomendado) o el secreto FIREBASE_APP_DISTRIBUTION_SA."; exit 1; fi
           echo "Se distribuye ${{ needs.build.outputs.apk }} (${{ needs.build.outputs.version }}) a: $GRUPOS"
+
+      - uses: actions/checkout@v4
+
+      # The approval may arrive later: the version must still be the latest commit of main, and the
+      # environment must really require a reviewer and allow only main (never an unapproved upload).
+      - name: Sigue siendo la punta de main y el entorno exige aprobacion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          punta=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [ "$punta" = "$GITHUB_SHA" ] || { echo "main avanzó mientras se esperaba la aprobación ($GITHUB_SHA → $punta): no se distribuye; vuelve a lanzar el flujo."; exit 1; }
+          tool/release/verificar_entorno_github.sh firebase-produccion revisores
 
       - uses: actions/download-artifact@v4
         with:

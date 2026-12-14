@@ -27,8 +27,8 @@ No se registra `pe.fit.kora.staging` en Firebase ni se crea ningún proyecto nue
 
 | Evento | Qué hace |
 |---|---|
-| **Ejecución manual** («Run workflow»), sobre `main` | 1. Se detiene si la rama no es `main` o si el commit no es la punta actual de `main`. 2. `flutter analyze`, `flutter test` y `tool/release/verificar_parametros_play.sh`. 3. Compila el APK release con la **clave permanente** (entorno `kora-produccion-firma`); sin ella no compila. 4. `tool/release/verificar_apk_produccion.sh`: paquete, nombre, `versionCode`, `versionName`, firma y **huella del certificado** contra `KORA_RELEASE_CERT_SHA256`, y URL del Backend. 5. Guarda el APK y su SHA-256 como artefacto de la ejecución (7 días) |
-| Ejecución manual con **«subir_a_firebase»** | Lo anterior y, después, el job `firebase` **espera la aprobación manual** del entorno `firebase-produccion`. Una vez aprobado, comprueba el SHA-256 y sube el APK a la app `pe.fit.kora` **solo** para los grupos de `FIREBASE_TESTER_GROUPS` |
+| **Ejecución manual** («Run workflow»), sobre `main` | 1. Se detiene si la rama no es `main` o si el commit no es la punta actual de `main`. 2. `flutter analyze`, `flutter test` y `tool/release/verificar_parametros_play.sh`. 3. Comprueba que el entorno `kora-produccion-firma` solo permite `main` (`tool/release/verificar_entorno_github.sh`) y compila el APK release con la **clave permanente**; sin ella no compila. 4. `tool/release/verificar_apk_produccion.sh`: paquete, nombre, `versionCode`, `versionName`, firma y **huella del certificado** contra `KORA_RELEASE_CERT_SHA256`, y URL del Backend. 5. Guarda el APK y su SHA-256 como artefacto de la ejecución (7 días) |
+| Ejecución manual con **«subir_a_firebase»** | Lo anterior y, después, el job `firebase` **espera la aprobación manual** del entorno `firebase-produccion`. Una vez aprobado, vuelve a comprobar que el commit **sigue siendo la punta de `main`** y que el entorno exige revisores y solo permite `main`. Después comprueba el SHA-256 y sube el APK a la app `pe.fit.kora` **solo** para los grupos de `FIREBASE_TESTER_GROUPS` |
 | PR que toca la compilación (`android/`, `lib/core/api/`, `lib/core/config/`, `tool/release/`, `pubspec.yaml` o el flujo) | Compila el APK de producción con la clave de depuración del runner y le pasa las mismas comprobaciones, salvo la huella. **No guarda el APK ni lo distribuye** |
 
 **Nunca se distribuye automáticamente:** no hay disparadores de push. La carga exige ejecutar el flujo a mano, marcar «subir_a_firebase» y que un revisor la apruebe.
@@ -36,6 +36,8 @@ No se registra `pe.fit.kora.staging` en Firebase ni se crea ningún proyecto nue
 El botón «Run workflow» aparece cuando este archivo está en `main`, es decir, después de la próxima promoción `develop` → `main`.
 
 ## Configuración en GitHub (Settings → Environments)
+
+Paso a paso, con los comandos para el administrador y la configuración de Firebase (grupo y Workload Identity Federation): [`CONFIGURACION_ADMINISTRADOR.md`](CONFIGURACION_ADMINISTRADOR.md).
 
 ### Entorno `kora-produccion-firma`: la clave permanente
 
