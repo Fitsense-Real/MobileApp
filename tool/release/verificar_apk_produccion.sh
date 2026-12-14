@@ -35,9 +35,9 @@ grep -q "versionName='$version_pubspec'" "$trabajo/badging.txt" || fallos+=("el 
 
 # 2. Firma.
 if "$build_tools/apksigner" verify --verbose --print-certs "$apk" > "$trabajo/firma.txt" 2>&1; then
-  grep -E "^Verified using .*: true|^Signer.* certificate (DN|SHA-256 digest):" "$trabajo/firma.txt" || true
-  # apksigner names the first signer "Signer #1" or "Signer (minSdkVersion=…)" depending on the scheme.
-  huella=$(grep -m1 -E "^Signer.* certificate SHA-256 digest:" "$trabajo/firma.txt" | sed -E 's/.*digest: *//' | tr -d ': ' | tr 'A-F' 'a-f' || true)
+  grep -E "^Verified using .*: true|Signer.*certificate (DN|SHA-256 digest):" "$trabajo/firma.txt" || true
+  # apksigner writes "Signer #1 certificate …" or "V2 Signer: certificate …" depending on its version.
+  huella=$(grep -m1 -E "Signer.*certificate SHA-256 digest:" "$trabajo/firma.txt" | sed -E 's/.*digest: *//' | tr -d ': ' | tr 'A-F' 'a-f' || true)
   if [[ -z "$huella" ]]; then
     cat "$trabajo/firma.txt"
     fallos+=("apksigner no informa la huella del certificado")
@@ -45,7 +45,7 @@ if "$build_tools/apksigner" verify --verbose --print-certs "$apk" > "$trabajo/fi
     esperada=$(printf '%s' "$huella_esperada" | tr -d ': ' | tr 'A-F' 'a-f')
     [[ "$huella" == "$esperada" ]] || fallos+=("la huella del certificado ($huella) no es la de la clave permanente de producción")
   fi
-  grep -qE "^Signer.* certificate DN: .*CN=Android Debug" "$trabajo/firma.txt" && [[ -n "$huella_esperada" ]] && fallos+=("firmado con una clave de depuración")
+  grep -qE "Signer.*certificate DN: .*CN=Android Debug" "$trabajo/firma.txt" && [[ -n "$huella_esperada" ]] && fallos+=("firmado con una clave de depuración")
 else
   cat "$trabajo/firma.txt"
   fallos+=("la firma del APK no se verifica")
