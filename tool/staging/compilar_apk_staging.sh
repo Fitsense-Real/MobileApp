@@ -7,7 +7,9 @@
 #   tool/staging/compilar_apk_staging.sh
 # La API es siempre https://kora-backend-staging.onrender.com (fijada en la app; otra se rechaza).
 #
-# Opcionales: KORA_PRIVACY_POLICY_URL (política, informativa) y KORA_STAGING_DELETION_WEB_URL (solo si existe
+# Opcionales: KORA_PASSWORD_RECOVERY_ENABLED=true (muestra «¿Olvidaste la clave?» con el flujo completo; solo si el
+# Backend de staging tiene configurado el envío de correos), KORA_PRIVACY_POLICY_URL (política, informativa) y
+# KORA_STAGING_DELETION_WEB_URL (solo si existe
 # una página de eliminación conectada al Backend de PRUEBAS; la de koralabs.fit es de producción y se rechaza).
 set -euo pipefail
 
@@ -26,6 +28,7 @@ if (( ${#falta[@]} )); then printf 'No se compila el APK de pruebas. Falta o no 
 flutter build apk --release \
   --dart-define=KORA_ENV=develop \
   --dart-define=API_BASE_URL="$url" \
+  ${KORA_PASSWORD_RECOVERY_ENABLED:+--dart-define=PASSWORD_RECOVERY_ENABLED=true} \
   ${KORA_PRIVACY_POLICY_URL:+--dart-define=PRIVACY_POLICY_URL="$KORA_PRIVACY_POLICY_URL"} \
   ${KORA_STAGING_DELETION_WEB_URL:+--dart-define=ACCOUNT_DELETION_WEB_URL="$KORA_STAGING_DELETION_WEB_URL"}
 

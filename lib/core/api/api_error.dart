@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
+import '../config/kora_environment.dart';
+import 'api_config.dart';
 import 'api_constants.dart';
 
 /// Error with a user-facing message that keeps the HTTP status of its cause.
@@ -123,8 +125,13 @@ String? retryAfterText(Object error) {
   return 'Podrás intentarlo de nuevo en $minutes ${minutes == 1 ? 'minuto' : 'minutos'}.';
 }
 
-/// The port hint only helps a developer with a local backend; a participant
-/// using a release build just needs to check their connection.
-String connectionErrorMessage({bool debug = kDebugMode}) => debug
-    ? 'No se pudo conectar al backend. Comprueba que esté encendido y accesible en el puerto 8080.'
-    : 'No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.';
+/// No answer at all from the server (no connection, DNS, TLS, refused).
+///
+/// The port hint only helps a developer running the local backend
+/// (`generation` in a debug build); a staging or production build, debug or
+/// not, never talks about a local port: there the person checks their
+/// connection.
+String connectionErrorMessage({bool debug = kDebugMode, KoraEnvironment? environment}) =>
+    debug && (environment ?? ApiConfig.current.environment) == KoraEnvironment.generation
+        ? 'No se pudo conectar al backend. Comprueba que esté encendido y accesible en el puerto 8080.'
+        : 'No pudimos conectarnos. Revisa tu conexión e inténtalo nuevamente.';
