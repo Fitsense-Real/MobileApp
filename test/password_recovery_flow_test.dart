@@ -144,4 +144,27 @@ void main() {
   test('codes copied with spaces or line breaks are normalised', () {
     expect(normalizeRecoveryCode(' ab\ncd\t e '), 'abcde');
   });
+
+  testWidgets('a double tap or Enter while sending sends ONE recovery e-mail', (tester) async {
+    final backend = await open(tester);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Correo electrónico'), 'ana@audit.local');
+    await tester.tap(find.text('Enviar código'));
+    await tester.tap(find.text('Enviar código'), warnIfMissed: false);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(backend.routes.where((r) => r == 'POST ${ApiConstants.forgotPassword}'), hasLength(1));
+    expect(find.text('Código de recuperación'), findsOneWidget, reason: 'the code screen opens once');
+  });
+
+  testWidgets('a double tap on «Actualizar contraseña» confirms the code ONCE (no «ya se usó» after the success)', (tester) async {
+    final backend = await open(tester, start: AppRoutes.resetPassword);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Código de recuperación'), code43);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nueva contraseña'), 'NuevaClave-2026');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Confirmar contraseña'), 'NuevaClave-2026');
+    await tester.tap(find.text('Actualizar contraseña'));
+    await tester.tap(find.text('Actualizar contraseña'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(backend.routes.where((r) => r == 'POST ${ApiConstants.resetPassword}'), hasLength(1));
+    expect(find.textContaining('ya se usó'), findsNothing);
+  });
 }

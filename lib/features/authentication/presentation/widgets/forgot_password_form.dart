@@ -49,6 +49,10 @@ class _ForgotPasswordFormState
 
   Future<void> _sendEmail() async {
 
+    // One request at a time: a double tap or Enter while sending must not send
+    // another recovery e-mail (the button is only disabled after the rebuild).
+    if (ref.read(forgotPasswordViewModelProvider).isLoading) return;
+
     if (!_formKey.currentState!.validate()) {
       return;
     }

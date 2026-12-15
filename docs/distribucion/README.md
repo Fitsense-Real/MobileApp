@@ -17,6 +17,7 @@ la #13 en Android (Samsung SM-A145M o emulador; `PRUEBA_ACTUALIZACION_SAMSUNG.md
 |---|---|
 | `APP_DISTRIBUTION_PRODUCCION.md` | **Vigente.** Firebase App Distribution solo desde `main`: flujo de GitHub Actions, clave permanente, secretos, aprobación manual, versiones y requisitos de la primera distribución. `develop` no se distribuye |
 | `CONFIGURACION_ADMINISTRADOR.md` | Pasos del administrador: decidir la clave permanente, crear los entornos `kora-produccion-firma` y `firebase-produccion`, cargar secretos, grupo de evaluadores y Workload Identity Federation, y comprobar sin distribuir |
+| `AUDITORIA_PRODUCCION.md` | Auditoría previa a `main` (15/12/2026): configuración, Railway, documentos legales, recuperación, FCM, recordatorios, funcionalidades, workflow y bloqueos, con la evidencia de cada punto y las pruebas reales preparadas |
 | `DISTRIBUCION_BETA.md` | Antecedente (beta local). La distribución oficial usa el flujo desde `main` (`APP_DISTRIBUTION_PRODUCCION.md`). Firebase App Distribution: requisitos, compilar y distribuir, instalación de los evaluadores y actualizaciones |
 | `../../tool/beta/distribuir_beta.sh` | Compila la beta firmada y la distribuye. Se niega si falta la clave, la URL https, el identificador o las páginas |
 | `INVENTARIO_PLAY_CONSOLE.md` | Qué está cumplido y qué falta: políticas, seguridad de los datos (borrador), declaración de salud, ficha (borradores de descripción y capturas 1080 × 1920) y credenciales del revisor |
