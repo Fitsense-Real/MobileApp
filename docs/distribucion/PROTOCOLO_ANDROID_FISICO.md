@@ -90,7 +90,8 @@ tarjeta de seguridad: anotarlo como ✗ de configuración, no de la app.
 |---|---|---|
 | G1 | Crear `kora-qa-AAAAMMDD@audit.local` con una contraseña generada y no reutilizada | Cuenta creada; sesión iniciada |
 | G2 | Completar el perfil con datos ficticios y **sin** notas de salud | Revisión del perfil correcta; aviso de que no se podrá cambiar |
-| G3 | Generar el plan | Pantalla de espera; plan visible; GIF con «© Gym visual — https://gymvisual.com/» en la tarjeta y en la ficha (o, con `KORA_EXERCISE_MEDIA_LEGACY_SOURCE=false`, «Este ejercicio no tiene animación disponible») |
+| G3 | Generar el plan | Pantalla de espera y plan visible. Sin licencia de medios (estado por defecto): cada ejercicio muestra «Este ejercicio no tiene animación disponible.», sin imágenes, y «Ver instrucciones» abre la ficha con el texto. Con licencia y hosts autorizados: GIF con su atribución completa en la tarjeta, la ficha y la vista ampliada |
+| G3b | Con un proxy de inspección en el teléfono de pruebas, recorrer la rutina y la ficha | Ninguna petición a `raw.githubusercontent.com`, `github.com` ni `gymvisual.com` |
 | G4 | Registrar una sesión completa y otra con dolor | Se guardan; el ejercicio con dolor no vuelve en las semanas siguientes |
 | G5 | Cerrar sesión e iniciar de nuevo | Datos intactos |
 

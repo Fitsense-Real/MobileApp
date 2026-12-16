@@ -103,7 +103,11 @@ gh variable list --env kora-produccion-firma --repo Fitsense-Real/MobileApp
 
    Cambiar un texto después es otra decisión del equipo: se cambia la variable, se compila una versión nueva y se distribuye como actualización; las versiones ya instaladas siguen con el texto anterior.
 
-6. **Medios de los ejercicios (M-06), opcional:** `KORA_EXERCISE_MEDIA_LEGACY_SOURCE` = `false` deja de cargar los GIF desde la copia de GitHub de terceros. Sin la variable se mantiene el comportamiento actual y la ejecución avisa. Ver `docs/estudio/M06_LICENCIA_GIF.md` antes de decidir.
+6. **Medios de los ejercicios (M-06).** La versión para participantes **no muestra medios de terceros**: el flujo compila con `EXERCISE_MEDIA_LEGACY_SOURCE=false` y el verificador rechaza el APK si contiene la ruta al dataset. Solo con una licencia documentada:
+   - `KORA_EXERCISE_MEDIA_HOSTS`: hosts del almacenamiento propio, separados por comas. No se admiten la copia de GitHub ni el sitio de Gym visual.
+   - `KORA_EXERCISE_MEDIA_LICENSE_REF`: qué licencia es, de qué fecha y dónde está archivada. **Obligatoria** si hay hosts; sin ella, la compilación falla.
+
+   Sin ninguna de las dos, la app muestra solo texto e instrucciones. Ver `docs/estudio/M06_LICENCIA_GIF.md`.
 
 **Con GitHub CLI**, para cargar los secretos sin que pasen por la pantalla ni por el historial. `gh secret set` lee el valor de la entrada estándar o lo pide oculto:
 

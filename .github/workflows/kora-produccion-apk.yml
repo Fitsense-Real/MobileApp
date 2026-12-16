@@ -51,6 +51,7 @@ env:
     --dart-define=ACCOUNT_DELETION_ENABLED=true
     --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html
     --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
+    --dart-define=EXERCISE_MEDIA_LEGACY_SOURCE=false
 
 jobs:
   # PR: the production build still compiles and passes the APK checks. Debug key, nothing kept or distributed.
@@ -157,14 +158,21 @@ jobs:
         env:
           STUDY_CONTACT: ${{ vars.KORA_STUDY_CONTACT }}
           PAIN_SAFETY_MESSAGE: ${{ vars.KORA_PAIN_SAFETY_MESSAGE }}
-          # M-06: «false» deja de cargar los GIF desde la copia de GitHub de terceros (solo direcciones
-          # autorizadas que entregue el Backend). Vacío: comportamiento actual, con aviso.
-          MEDIA_LEGACY: ${{ vars.KORA_EXERCISE_MEDIA_LEGACY_SOURCE }}
+          # M-06: la versión para participantes nunca usa la copia de GitHub del dataset (DEFINES).
+          # Solo muestra medios alojados en estos hosts, y solo si consta la licencia que los cubre.
+          MEDIA_HOSTS: ${{ vars.KORA_EXERCISE_MEDIA_HOSTS }}
+          MEDIA_LICENSE: ${{ vars.KORA_EXERCISE_MEDIA_LICENSE_REF }}
         run: |
           estudio=()
           if [ -n "$STUDY_CONTACT" ]; then estudio+=("--dart-define=STUDY_CONTACT=$STUDY_CONTACT"); else echo "::warning::Sin KORA_STUDY_CONTACT: la app pedirá escribir al equipo que invitó a la persona, sin dirección."; fi
           if [ -n "$PAIN_SAFETY_MESSAGE" ]; then estudio+=("--dart-define=PAIN_SAFETY_MESSAGE=$PAIN_SAFETY_MESSAGE"); else echo "::warning::Sin KORA_PAIN_SAFETY_MESSAGE: la app no mostrará el mensaje de seguridad ante el dolor aprobado por el estudio."; fi
-          if [ "$MEDIA_LEGACY" = "false" ]; then estudio+=("--dart-define=EXERCISE_MEDIA_LEGACY_SOURCE=false"); else echo "::warning::M-06: los GIF se cargan desde la copia de GitHub de terceros; su licencia (© Gym visual) no cubre a Kora sin permiso propio."; fi
+          if [ -n "$MEDIA_HOSTS" ]; then
+            if [ -z "$MEDIA_LICENSE" ]; then echo "::error::KORA_EXERCISE_MEDIA_HOSTS sin KORA_EXERCISE_MEDIA_LICENSE_REF: no se muestran medios sin licencia documentada (M-06)."; exit 1; fi
+            if echo ",$MEDIA_HOSTS," | grep -Eiq ',[[:space:]]*(raw\.githubusercontent\.com|github\.com|([a-z0-9-]+\.)*gymvisual\.com)[[:space:]]*,'; then echo "::error::KORA_EXERCISE_MEDIA_HOSTS solo admite almacenamiento propio, no la copia de terceros ni el sitio de Gym visual (M-06)."; exit 1; fi
+            estudio+=("--dart-define=EXERCISE_MEDIA_HOSTS=$MEDIA_HOSTS")
+          else
+            echo "::notice::M-06: sin medios de ejercicios (no hay licencia documentada); la app muestra solo texto e instrucciones."
+          fi
           flutter build apk --release $DEFINES "${estudio[@]}" \
             ${{ inputs.recuperacion_contrasena && '--dart-define=PASSWORD_RECOVERY_ENABLED=true' || '' }} \
             --build-number=${{ github.run_number }}
@@ -173,7 +181,7 @@ jobs:
             echo "- Recuperación de contraseña: ${{ inputs.recuperacion_contrasena && 'activada' || 'desactivada' }}"
             echo "- Contacto del estudio: $([ -n "$STUDY_CONTACT" ] && echo configurado || echo 'sin configurar')"
             echo "- Mensaje de seguridad ante el dolor: $([ -n "$PAIN_SAFETY_MESSAGE" ] && echo configurado || echo 'sin configurar')"
-            echo "- GIF de ejercicios (M-06): $([ "$MEDIA_LEGACY" = "false" ] && echo 'solo direcciones autorizadas' || echo 'copia de GitHub de terceros (licencia pendiente)')"
+            echo "- Medios de ejercicios (M-06): $([ -n "$MEDIA_HOSTS" ] && echo "hosts autorizados ($MEDIA_HOSTS) · licencia: $MEDIA_LICENSE" || echo 'desactivados (sin licencia documentada)')"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Borrar la clave del runner

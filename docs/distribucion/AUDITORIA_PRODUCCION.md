@@ -24,7 +24,7 @@ Leyenda de evidencia:
 | Mensajes sin «puerto 8080» | ✓ | Solo en depuración de `generation` (Auto). 0 apariciones de `:8080` en producción |
 | `PASSWORD_RECOVERY_ENABLED` | ⚠ Desactivada por defecto | Se activa con la entrada «recuperacion_contrasena» del workflow, solo cuando Resend funcione en producción |
 | Contacto y mensaje de seguridad ante el dolor del estudio | ⚠ **Corregido en esta PR** | El workflow no los pasaba, así que el APK salía sin el mensaje de seguridad. Ahora usa `KORA_STUDY_CONTACT` y `KORA_PAIN_SAFETY_MESSAGE` (variables de `kora-produccion-firma`) y avisa en el resumen si faltan |
-| Imágenes de ejercicios desde un dataset de terceros (`EXERCISE_MEDIA_LEGACY_SOURCE=true`) | ⚠ Decisión pendiente (M-06) | Los GIF se cargan desde `raw.githubusercontent.com/hasaneyldrm/exercises-dataset`. Falta confirmar la licencia o que el Backend sirva direcciones autorizadas |
+| Imágenes de ejercicios desde un dataset de terceros | ✓ **Desactivadas en producción** (PR #53) | `EXERCISE_MEDIA_LEGACY_SOURCE` vale `false` por defecto con `KORA_ENV=production`; la ruta al dataset no queda en el binario y el verificador del APK lo comprueba. Medios solo con licencia documentada (M-06) |
 
 ## 2. Compatibilidad con Railway (`https://api.koralabs.fit`)
 
@@ -139,7 +139,7 @@ Ninguna prueba destructiva ni de pago se ha ejecutado en producción.
   - entornos `kora-produccion-firma` y `firebase-produccion`;
   - secretos `KORA_RELEASE_KEYSTORE_BASE64`, `KORA_RELEASE_KEYSTORE_PASSWORD`, `KORA_RELEASE_KEY_ALIAS`, `KORA_RELEASE_KEY_PASSWORD` y `FIREBASE_APP_DISTRIBUTION_SA` (alternativa);
   - variables `KORA_RELEASE_CERT_SHA256`, `FIREBASE_TESTER_GROUPS`, `FIREBASE_WIF_PROVIDER` y `FIREBASE_WIF_SERVICE_ACCOUNT`;
-  - nuevas y opcionales: `KORA_STUDY_CONTACT`, `KORA_PAIN_SAFETY_MESSAGE` y `KORA_EXERCISE_MEDIA_LEGACY_SOURCE` (M-06).
+  - nuevas y opcionales: `KORA_STUDY_CONTACT`, `KORA_PAIN_SAFETY_MESSAGE`, `KORA_EXERCISE_MEDIA_HOSTS` y `KORA_EXERCISE_MEDIA_LICENSE_REF` (M-06).
 - **Controles:** solo manual y en la punta de `main` (también tras la aprobación), entornos limitados a `main` y con revisores, firma permanente con huella, `pe.fit.kora`, `versionCode` = `run_number`, solo la API de producción, App ID fijo, solo el grupo autorizado, sin secretos en los registros y permisos mínimos.
 - **Sin verificar desde Mobile:** la configuración real de los entornos, secretos y WIF, y los permisos de la cuenta de servicio. Desde aquí no hay acceso a la API de entornos ni a Google Cloud. La primera ejecución en `main` lo comprueba sin distribuir: los pasos de entorno fallan si la protección no es correcta, y la autenticación y la huella se validan al compilar.
 - **APK firmado con la clave permanente:** **no se puede generar antes de `main`**. El workflow y los secretos solo existen allí, por diseño. La primera ejecución sin «subir_a_firebase» produce el APK para la prueba N → N+1.
@@ -152,7 +152,7 @@ Ninguna prueba destructiva ni de pago se ha ejecutado en producción.
 4. **FCM en producción:** credenciales en Railway y ensayo físico (§5).
 5. **Contrato autenticado con Railway:** requiere autorizar una cuenta sintética en producción.
 6. **Textos del estudio:** valores definidos por el equipo investigador el 16/12 (`support@koralabs.fit` y el mensaje de seguridad); cargarlos en `kora-produccion-firma` tras la revisión académica (`CONFIGURACION_ADMINISTRADOR.md` §2, punto 5).
-7. **Imágenes de ejercicios (M-06):** los GIF son © Gym visual y la licencia MIT del dataset no los cubre; Kora necesita permiso propio, retirar las animaciones o medios con otra licencia (`docs/estudio/M06_LICENCIA_GIF.md`).
+7. **Imágenes de ejercicios (M-06):** los GIF son © Gym visual. La licencia MIT del dataset no los cubre y, según los términos oficiales, la licencia no se transmite y hay que comprar cada medio. Desde la PR #53 la versión para participantes sale **sin medios de terceros**. Mostrar medios requiere licencia documentada y almacenamiento propio (`docs/estudio/M06_LICENCIA_GIF.md`).
 8. **Primera ejecución en `main` sin distribuir:** firma, huella, entornos y WIF.
 9. **Teléfono:** protocolo completo en `PROTOCOLO_ANDROID_FISICO.md`.
 11. **Restricciones de salud en texto libre:** `health_notes` no se aplica de forma determinista; propuesta en `docs/estudio/RESTRICCIONES_DE_SALUD.md`.

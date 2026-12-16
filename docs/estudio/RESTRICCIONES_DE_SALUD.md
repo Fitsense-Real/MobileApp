@@ -104,7 +104,25 @@ investigador y a la revisión ética, no a Mobile.
   usarse, conviene que el Backend lo haga opcional y entonces Mobile lo convierta en opcional o lo quite. La meta
   estructurada (`goalType`) sigue siendo la que decide el plan.
 
-## 5. Pendiente
+## 5. Coordinación con Backend tras M1 y M3
+
+Según la sesión de Backend (pruebas de su rama de trabajo, 16/12/2026), **M1** es el prompt `PR-1.7` sin
+`goal_text` y **M3** es una lista cerrada de claves enviadas a la IA. Mobile **no** cambia el contrato por su cuenta;
+esta es la estrategia propuesta a Backend, en este orden:
+
+| Paso | Quién | Qué | Contrato |
+|---|---|---|---|
+| 1 | Backend | Confirmar si `health_notes` queda fuera de la lista cerrada de M3 y desde qué versión de prompt | Sin cambio |
+| 2 | Backend + Mobile | Acordar qué pasa con `health_notes` y `goal_text` en la API: seguir aceptándolos y guardarlos (Mobile no cambia), o hacerlos opcionales (Mobile los deja opcionales o los quita) | Cambio **aditivo/relajante** acordado; ninguno se elimina sin versión nueva |
+| 3 | Estudio | Aprobar el texto veraz junto a las notas (fase 1) | Sin cambio: Mobile puede publicarlo en cuanto esté aprobado |
+| 4 | Backend | Valorar `allowAxialLoad` y `allowInversion` (fase 2), con la misma semántica que V25 | Aditivo: campo opcional, omitido = puede |
+| 5 | Estudio / ética | Cribado previo (fase 3) para las condiciones que no se resuelven quitando ejercicios | Nuevo recurso, a diseñar con Backend |
+| 6 | Backend | Para lo ya escrito en `health_notes` por cuentas existentes: no hay participantes reales todavía; si los hubiera, decidir revisión humana o borrado | Sin cambio de API |
+
+Mientras no se acuerde el paso 2, Mobile sigue enviando exactamente los 20 campos de hoy
+(`profile_contract_v55_test.dart` lo fija).
+
+## 6. Pendiente
 
 | Quién | Qué |
 |---|---|
