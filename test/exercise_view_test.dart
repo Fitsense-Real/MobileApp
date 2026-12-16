@@ -26,6 +26,9 @@ Map<String, dynamic> exercise(int id, String name, {String type = 'SETS_REPS', S
       'equipment': equipment, 'difficultyLevel': 1, 'exerciseOrder': order, 'prescriptionType': type,
       'plannedSets': 2, 'plannedReps': type == 'SETS_REPS' ? 8 : null, 'plannedDurationSeconds': type == 'DURATION' ? 90 : null,
       'targetLoadKg': null, 'restSeconds': 90, 'notes': notes, 'gifPath': 'videos/1688-K9VL0Jq.gif', 'imagePath': 'images/1688-K9VL0Jq.jpg',
+      // Authorised storage (allowed below): the screens are tested with media in
+      // every build, with or without the dataset source (M-06).
+      'gifUrl': 'https://medios.kora.test/$id.gif', 'imageUrl': 'https://medios.kora.test/$id.jpg',
       'mediaAttribution': '© Gym visual — https://gymvisual.com/', 'safetyBlockReason': null,
     };
 
@@ -40,7 +43,11 @@ final routine = <String, dynamic>{
 };
 
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    ExerciseMediaPolicy.debugAuthorisedHosts = {'medios.kora.test'};
+  });
+  tearDown(() => ExerciseMediaPolicy.debugAuthorisedHosts = null);
 
   Future<ScriptedBackend> open(WidgetTester tester, {Object? guidance = guidanceJson, Size size = const Size(1080, 6000), double ratio = 3}) async {
     tester.view.physicalSize = size;
@@ -154,7 +161,9 @@ void main() {
 
     testWidgets('tapping the animation in the routine also opens the exercise', (tester) async {
       await open(tester);
-      await tester.tap(find.byType(ExerciseMedia).first);
+      // Top-left corner of the medium: in tests the images fail to load and
+      // the centre of the block lands on «Reintentar», which keeps its own tap.
+      await tester.tapAt(tester.getTopLeft(find.byType(ExerciseMedia).first) + const Offset(12, 12));
       await tester.pumpAndSettle();
       expect(find.byType(ExerciseDetailPage), findsOneWidget);
       await leave(tester);
@@ -189,17 +198,28 @@ void main() {
     });
   });
 
-  group('M-06 media source (prepared, not resolved)', () {
+  group('M-06 media source', () {
     test('authorised https addresses from the backend are preferred', () {
       final s = ExerciseMediaSource.of({'gifUrl': 'https://medios.kora.test/a.gif', 'imageUrl': 'https://medios.kora.test/a.jpg', 'gifPath': 'videos/x.gif'});
       expect(s.gifUrl, 'https://medios.kora.test/a.gif');
       expect(s.imageUrl, 'https://medios.kora.test/a.jpg');
     });
-    test('without them the current construction is kept (legacy on) or nothing is shown (legacy off)', () {
+    test('the dataset source exists only in builds that allow it (development); never in production builds', () {
       final e = {'gifPath': 'videos/1688-K9VL0Jq.gif', 'imagePath': 'images/1688-K9VL0Jq.jpg', 'gifUrl': 'http://inseguro.test/a.gif'};
-      expect(ExerciseMediaSource.of(e).gifUrl, 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/1688-K9VL0Jq.gif');
-      expect(ExerciseMediaSource.of(e).imageUrl, 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/images/1688-K9VL0Jq.jpg');
+      final source = ExerciseMediaSource.of(e);
+      if (legacyMediaSource) {
+        expect(source.gifUrl, 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/1688-K9VL0Jq.gif');
+        expect(source.imageUrl, 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/images/1688-K9VL0Jq.jpg');
+      } else {
+        expect(source.isEmpty, isTrue, reason: 'EXERCISE_MEDIA_LEGACY_SOURCE=false: no route to the dataset');
+      }
       expect(ExerciseMediaSource.of(e, legacy: false).isEmpty, isTrue, reason: 'http and paths are not authorised addresses');
+    });
+    test('production builds (participants) have no dataset source unless the build forces it', () {
+      const production = String.fromEnvironment('KORA_ENV') == 'production';
+      const forced = bool.hasEnvironment('EXERCISE_MEDIA_LEGACY_SOURCE');
+      if (production && !forced) expect(legacyMediaSource, isFalse);
+      if (!production && !forced) expect(legacyMediaSource, isTrue);
     });
     testWidgets('animation and still image both unavailable: a text and a retry, the card keeps working', (tester) async {
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: ExerciseMedia(source: ExerciseMediaSource.of(routine['exercises'][0] as Map<String, dynamic>)))));

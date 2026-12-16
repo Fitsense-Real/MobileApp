@@ -59,7 +59,8 @@ for lib in "${libs[@]}"; do
   [[ -f "$lib" ]] || continue
   abi=$(basename "$(dirname "$lib")")
   grep -aq "https://api.koralabs.fit/api/v1" "$lib" || fallos+=("$abi: no contiene la API de producción")
-  for prohibido in onrender.com neon.tech ://localhost ://127.0.0.1 ://10.0.2.2; do
+  # M-06: la copia del dataset de terceros (© Gym visual) no puede estar en la versión para participantes.
+  for prohibido in onrender.com neon.tech ://localhost ://127.0.0.1 ://10.0.2.2 hasaneyldrm exercises-dataset; do
     ! grep -aq "$prohibido" "$lib" || fallos+=("$abi: contiene «$prohibido»")
   done
 done
@@ -68,3 +69,4 @@ if (( ${#fallos[@]} )); then
 fi
 echo "APK de producción correcto: pe.fit.kora · Kora · $version_pubspec ($version_code)${huella_esperada:+ · clave permanente}"
 echo "Backend en el código: solo https://api.koralabs.fit/api/v1 (sin Render, Neon, localhost ni el emulador)."
+echo "Medios de ejercicios: sin ruta a la copia del dataset de terceros (M-06)."

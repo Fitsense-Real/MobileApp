@@ -9,9 +9,12 @@ import 'package:fitsense_mobile/features/workouts/presentation/planned_workout_p
 /// screen readers must not announce the card as an image. Name, sets, reps or
 /// time, rest and the controls stay readable.
 void main() {
+  // Authorised storage: the media is tested in every build (M-06).
+  setUp(() => ExerciseMediaPolicy.debugAuthorisedHosts = {'medios.kora.test'});
+  tearDown(() => ExerciseMediaPolicy.debugAuthorisedHosts = null);
   const exercise = <String, dynamic>{
     'plannedExerciseId': 31, 'exerciseId': 5, 'exerciseName': 'Sentadilla de baño',
-    'plannedSets': 3, 'plannedReps': 6, 'restSeconds': 150, 'gifPath': 'videos/0001-abc.gif',
+    'plannedSets': 3, 'plannedReps': 6, 'restSeconds': 150, 'gifPath': 'videos/0001-abc.gif', 'gifUrl': 'https://medios.kora.test/0001.gif',
   };
   Future<void> pump(WidgetTester tester) => tester.pumpWidget(const ProviderScope(child: MaterialApp(home: PlannedWorkoutPage(workout: {
     'plannedWorkoutId': 21, 'workoutName': 'Cuerpo completo', 'status': 'SCHEDULED',

@@ -100,7 +100,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
           Expanded(child: Text('${e['exerciseName'] ?? 'Ejercicio'}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.2))),
         ]),
         const SizedBox(height: 8),
-        ExerciseMedia(key: ValueKey(index), source: source, height: mediaHeight, paused: paused, showAttribution: true),
+        ExerciseMedia(key: ValueKey(index), source: source, height: mediaHeight, paused: paused),
         if (!source.isEmpty) Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
           TextButton.icon(
             onPressed: () => setState(() => paused = !paused),

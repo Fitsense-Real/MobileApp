@@ -171,13 +171,28 @@ void main() {
       tester.view.physicalSize = const Size(780, 3000);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: HelpSheet())));
+      // Explicit empty values: the case «not approved yet» must not depend on
+      // the dart-defines the suite is run with (production builds carry them).
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: HelpSheet(contact: '', painSafetyMessage: ''))));
       expect(find.text('Me dolió un ejercicio'), findsOneWidget);
       expect(find.textContaining('Escribe al equipo del estudio que te invitó'), findsOneWidget);
       expect(find.byKey(const Key('help-safety')), findsNothing);
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: HelpSheet(contact: 'contacto-sintetico@estudio.test', painSafetyMessage: 'Mensaje sintético aprobado de prueba.'))));
       expect(find.text('contacto-sintetico@estudio.test'), findsOneWidget);
       expect(find.text('Mensaje sintético aprobado de prueba.'), findsOneWidget);
+    });
+
+    testWidgets('help: the texts approved by the study team are shown verbatim', (tester) async {
+      tester.view.physicalSize = const Size(780, 3000);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      const contact = 'support@koralabs.fit';
+      const safety = 'Si sientes dolor durante un ejercicio, detén la actividad. Si el dolor persiste, consulta con un profesional de la salud. Si es intenso, busca atención médica urgente. Kora no sustituye la evaluación médica.';
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: HelpSheet(contact: contact, painSafetyMessage: safety))));
+      expect(find.text(contact), findsOneWidget);
+      expect(find.text(safety), findsOneWidget);
+      expect(find.byKey(const Key('help-safety')), findsOneWidget);
+      expect(find.textContaining('Escribe al equipo del estudio que te invitó'), findsNothing);
     });
   });
 
