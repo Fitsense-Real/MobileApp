@@ -139,7 +139,7 @@ Ninguna prueba destructiva ni de pago se ha ejecutado en producción.
   - entornos `kora-produccion-firma` y `firebase-produccion`;
   - secretos `KORA_RELEASE_KEYSTORE_BASE64`, `KORA_RELEASE_KEYSTORE_PASSWORD`, `KORA_RELEASE_KEY_ALIAS`, `KORA_RELEASE_KEY_PASSWORD` y `FIREBASE_APP_DISTRIBUTION_SA` (alternativa);
   - variables `KORA_RELEASE_CERT_SHA256`, `FIREBASE_TESTER_GROUPS`, `FIREBASE_WIF_PROVIDER` y `FIREBASE_WIF_SERVICE_ACCOUNT`;
-  - nuevas y opcionales: `KORA_STUDY_CONTACT` y `KORA_PAIN_SAFETY_MESSAGE`.
+  - nuevas y opcionales: `KORA_STUDY_CONTACT`, `KORA_PAIN_SAFETY_MESSAGE` y `KORA_EXERCISE_MEDIA_LEGACY_SOURCE` (M-06).
 - **Controles:** solo manual y en la punta de `main` (también tras la aprobación), entornos limitados a `main` y con revisores, firma permanente con huella, `pe.fit.kora`, `versionCode` = `run_number`, solo la API de producción, App ID fijo, solo el grupo autorizado, sin secretos en los registros y permisos mínimos.
 - **Sin verificar desde Mobile:** la configuración real de los entornos, secretos y WIF, y los permisos de la cuenta de servicio. Desde aquí no hay acceso a la API de entornos ni a Google Cloud. La primera ejecución en `main` lo comprueba sin distribuir: los pasos de entorno fallan si la protección no es correcta, y la autenticación y la huella se validan al compilar.
 - **APK firmado con la clave permanente:** **no se puede generar antes de `main`**. El workflow y los secretos solo existen allí, por diseño. La primera ejecución sin «subir_a_firebase» produce el APK para la prueba N → N+1.
@@ -151,8 +151,9 @@ Ninguna prueba destructiva ni de pago se ha ejecutado en producción.
 3. **Resend en producción** y prueba real con un buzón autorizado (§4).
 4. **FCM en producción:** credenciales en Railway y ensayo físico (§5).
 5. **Contrato autenticado con Railway:** requiere autorizar una cuenta sintética en producción.
-6. **Textos del estudio:** cargar `KORA_STUDY_CONTACT` y `KORA_PAIN_SAFETY_MESSAGE`.
-7. **Imágenes de ejercicios:** licencia o direcciones autorizadas (M-06).
+6. **Textos del estudio:** valores definidos por el equipo investigador el 16/12 (`support@koralabs.fit` y el mensaje de seguridad); cargarlos en `kora-produccion-firma` tras la revisión académica (`CONFIGURACION_ADMINISTRADOR.md` §2, punto 5).
+7. **Imágenes de ejercicios (M-06):** los GIF son © Gym visual y la licencia MIT del dataset no los cubre; Kora necesita permiso propio, retirar las animaciones o medios con otra licencia (`docs/estudio/M06_LICENCIA_GIF.md`).
 8. **Primera ejecución en `main` sin distribuir:** firma, huella, entornos y WIF.
-9. **Teléfono:** prueba N → N+1, permisos, navegación, documentos HTTPS y TalkBack.
+9. **Teléfono:** protocolo completo en `PROTOCOLO_ANDROID_FISICO.md`.
+11. **Restricciones de salud en texto libre:** `health_notes` no se aplica de forma determinista; propuesta en `docs/estudio/RESTRICCIONES_DE_SALUD.md`.
 10. **Autorización** para evaluadores reales, aprobación ética y consentimiento.

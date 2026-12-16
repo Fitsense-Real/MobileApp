@@ -51,7 +51,7 @@ class ExerciseMediaSource {
 /// the system asks to reduce motion). If the animation cannot be loaded it
 /// falls back to the still image of the same exercise, then to a text.
 class ExerciseMedia extends StatefulWidget {
-  const ExerciseMedia({super.key, required this.source, this.height = 220, this.paused = false, this.showAttribution = false, this.onTap});
+  const ExerciseMedia({super.key, required this.source, this.height = 220, this.paused = false, this.showAttribution = true, this.onTap});
   final ExerciseMediaSource source;
   final double height;
   final bool paused;
@@ -116,13 +116,14 @@ class _ExerciseMediaState extends State<ExerciseMedia> {
     } else {
       body = _message('No se pudo cargar la imagen del ejercicio. Revisa tu conexión.');
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: widget.onTap == null ? body : InkWell(onTap: widget.onTap, child: body),
-      ),
-      if (widget.showAttribution && source.attribution != null)
+    final media = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ClipRRect(borderRadius: BorderRadius.circular(16), child: body),
+      // M-06: the rights holder requires the notice on EVERY use of the media,
+      // not only in the exercise page; shown only while a medium is shown.
+      if (widget.showAttribution && !source.isEmpty && source.attribution != null)
         Padding(padding: const EdgeInsets.only(top: 6), child: Text(source.attribution!, style: const TextStyle(fontSize: 12, color: Color(0xFF5E7865)))),
     ]);
+    // The whole block (medium and its notice) opens the exercise.
+    return widget.onTap == null ? media : InkWell(onTap: widget.onTap, borderRadius: BorderRadius.circular(16), child: media);
   }
 }

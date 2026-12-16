@@ -72,11 +72,38 @@ GitHub → `Fitsense-Real/MobileApp` → **Settings → Environments → New env
 | `KORA_RELEASE_KEY_PASSWORD` | Contraseña de la clave |
 
 4. **Environment variables:** `KORA_RELEASE_CERT_SHA256` con la huella del paso 1.
-5. **Textos del estudio** (variables opcionales, no secretas, aprobadas por el equipo del estudio):
-   - `KORA_STUDY_CONTACT`: el contacto que muestra la app, en una línea. Por ejemplo, el correo o el teléfono del equipo.
-   - `KORA_PAIN_SAFETY_MESSAGE`: el mensaje de seguridad que la app muestra cuando se registra dolor, y en Ayuda.
+5. **Textos del estudio** (variables no secretas). El equipo investigador definió estos valores el 16/12/2026; **se cargan solo cuando conste por escrito la revisión académica correspondiente** (quién la aprobó y en qué fecha). Hasta entonces el entorno queda sin ellas y la app sigue sin mensaje de seguridad propio.
 
-   Sin ellas, la app no muestra el mensaje de seguridad y pide escribir al equipo sin dar una dirección. El resumen de cada ejecución indica si están configuradas.
+| Variable | Valor definido por el equipo investigador | Dónde aparece |
+|---|---|---|
+| `KORA_STUDY_CONTACT` | `support@koralabs.fit` | Ayuda y soporte, Participación y privacidad, «sin plan disponible», pantallas de acceso |
+| `KORA_PAIN_SAFETY_MESSAGE` | `Si sientes dolor durante un ejercicio, detén la actividad. Si el dolor persiste, consulta con un profesional de la salud. Si es intenso, busca atención médica urgente. Kora no sustituye la evaluación médica.` | Ayuda y soporte (tarjeta de seguridad) y el diálogo del resultado al marcar «Dolor o molestia» |
+
+   Sin ellas, la app no muestra el mensaje de seguridad y pide escribir al equipo sin dar una dirección. El resumen de cada ejecución indica si están configuradas. Se copian **tal cual**, sin comillas añadidas ni saltos de línea: la app muestra exactamente el texto guardado.
+
+   **Cargar por la web:** *Environments → kora-produccion-firma → Environment variables → Add variable*, una por fila de la tabla.
+
+   **Cargar con GitHub CLI** (son textos públicos, así que pueden ir en `--body`):
+
+```bash
+gh variable set KORA_STUDY_CONTACT --env kora-produccion-firma --repo Fitsense-Real/MobileApp --body 'support@koralabs.fit'
+```
+
+```bash
+gh variable set KORA_PAIN_SAFETY_MESSAGE --env kora-produccion-firma --repo Fitsense-Real/MobileApp --body 'Si sientes dolor durante un ejercicio, detén la actividad. Si el dolor persiste, consulta con un profesional de la salud. Si es intenso, busca atención médica urgente. Kora no sustituye la evaluación médica.'
+```
+
+   **Comprobar** que quedaron exactos (deben coincidir carácter por carácter con la tabla):
+
+```bash
+gh variable list --env kora-produccion-firma --repo Fitsense-Real/MobileApp
+```
+
+   Después, la primera ejecución en `main` sin subir a Firebase debe mostrar en su resumen «Contacto del estudio: configurado» y «Mensaje de seguridad ante el dolor: configurado», y la prueba en teléfono (`PROTOCOLO_ANDROID_FISICO.md`, bloque E) debe ver ambos textos.
+
+   Cambiar un texto después es otra decisión del equipo: se cambia la variable, se compila una versión nueva y se distribuye como actualización; las versiones ya instaladas siguen con el texto anterior.
+
+6. **Medios de los ejercicios (M-06), opcional:** `KORA_EXERCISE_MEDIA_LEGACY_SOURCE` = `false` deja de cargar los GIF desde la copia de GitHub de terceros. Sin la variable se mantiene el comportamiento actual y la ejecución avisa. Ver `docs/estudio/M06_LICENCIA_GIF.md` antes de decidir.
 
 **Con GitHub CLI**, para cargar los secretos sin que pasen por la pantalla ni por el historial. `gh secret set` lee el valor de la entrada estándar o lo pide oculto:
 

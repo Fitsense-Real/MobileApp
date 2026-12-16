@@ -154,7 +154,9 @@ void main() {
 
     testWidgets('tapping the animation in the routine also opens the exercise', (tester) async {
       await open(tester);
-      await tester.tap(find.byType(ExerciseMedia).first);
+      // Top-left corner of the medium: in tests the images fail to load and
+      // the centre of the block lands on «Reintentar», which keeps its own tap.
+      await tester.tapAt(tester.getTopLeft(find.byType(ExerciseMedia).first) + const Offset(12, 12));
       await tester.pumpAndSettle();
       expect(find.byType(ExerciseDetailPage), findsOneWidget);
       await leave(tester);
