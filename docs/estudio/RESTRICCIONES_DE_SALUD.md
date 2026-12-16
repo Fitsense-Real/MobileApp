@@ -106,21 +106,28 @@ investigador y a la revisión ética, no a Mobile.
 
 ## 5. Coordinación con Backend tras M1 y M3
 
-Según la sesión de Backend (pruebas de su rama de trabajo, 16/12/2026), **M1** es el prompt `PR-1.7` sin
-`goal_text` y **M3** es una lista cerrada de claves enviadas a la IA. Mobile **no** cambia el contrato por su cuenta;
-esta es la estrategia propuesta a Backend, en este orden:
+Respuesta de la sesión de Backend (16/12/2026, 15:52 UTC). Son datos del Backend; las decisiones corresponden al
+usuario y al estudio.
 
-| Paso | Quién | Qué | Contrato |
-|---|---|---|---|
-| 1 | Backend | Confirmar si `health_notes` queda fuera de la lista cerrada de M3 y desde qué versión de prompt | Sin cambio |
-| 2 | Backend + Mobile | Acordar qué pasa con `health_notes` y `goal_text` en la API: seguir aceptándolos y guardarlos (Mobile no cambia), o hacerlos opcionales (Mobile los deja opcionales o los quita) | Cambio **aditivo/relajante** acordado; ninguno se elimina sin versión nueva |
-| 3 | Estudio | Aprobar el texto veraz junto a las notas (fase 1) | Sin cambio: Mobile puede publicarlo en cuanto esté aprobado |
-| 4 | Backend | Valorar `allowAxialLoad` y `allowInversion` (fase 2), con la misma semántica que V25 | Aditivo: campo opcional, omitido = puede |
-| 5 | Estudio / ética | Cribado previo (fase 3) para las condiciones que no se resuelven quitando ejercicios | Nuevo recurso, a diseñar con Backend |
-| 6 | Backend | Para lo ya escrito en `health_notes` por cuentas existentes: no hay participantes reales todavía; si los hubiera, decidir revisión humana o borrado | Sin cambio de API |
+| Tema | Estado según Backend |
+|---|---|
+| Dónde están M1 y M3 | PR `Fitsense-Real/Backend#119` (`privacidad/m1-m3-contexto-ia-sin-texto-libre` → `generation`, `4047cd9`), **abierta y sin fusionar**. `develop` (`36a34d2`) y `main` siguen enviando `goal_text` y `health_notes` a la IA hasta que se integre |
+| Versión | Generación `GEN-IN-1.14` / prompt `PR-1.8`; adaptación `FIX-IN-1.1` |
+| `health_notes` y `goal_text` en la IA | Salen del contexto y quedan en `CLAVES_PROHIBIDAS` de `AiInputAllowlist`: si reaparecen, no se envía nada |
+| API del perfil | **Sin cambios** en #119: `goal_text` sigue `@NotBlank` (≤ 500) y `health_notes` opcional (≤ 500). Se guardan y se devuelven al participante. Hacerlos opcionales sería otra decisión y otra PR. **Mobile sigue enviando los 20 campos** |
+| `allowAxialLoad` / `allowInversion` | Viables y aditivos (semántica de `Declaradas`: `Boolean`, `null` = permite, OR con la edad). Requieren columnas nuevas (migración coordinada con V66 de `main`) y cambio de contrato. No están en #119; propuestos en el documento de Backend `docs/FitSense/minimizacion/M1_M3_CONTEXTO_IA_SIN_TEXTO_LIBRE.md` §4, pendientes de autorización |
+| Política por edad actual | Confirmada por Backend sobre el código (`develop` `36a34d2` y la rama de #119, idénticos): impacto desde 60 o nivel principiante; carga axial e invertidos desde 65; suelo desde 70. Ni #119 ni otra rama lo cambian. Una primera respuesta decía «invertidos ≥ 70»; Backend la corrigió, también en el documento de #119 (`6dac730`) |
+| Cribado previo | Solo propuesta (D-5): PAR-Q+ versionado en `user_consents`. Una respuesta positiva bloquearía la generación hasta que el equipo registre la autorización (D-6); también restricciones por región corporal y un tope de intensidad. Nada implementado; lo decide el estudio o ética |
+| Diagnóstico | Coinciden: `health_notes` nunca tuvo efecto determinista; M1 solo quita una influencia blanda de la IA |
+| Texto junto a las notas | Backend sugiere añadir «No se usan para generar tu plan». Encaja con la fase 1; queda pendiente de aprobación del estudio, como el resto de textos |
 
-Mientras no se acuerde el paso 2, Mobile sigue enviando exactamente los 20 campos de hoy
-(`profile_contract_v55_test.dart` lo fija).
+**Secuencia acordada como propuesta** (nada se implementa sin autorización):
+
+1. Fusionar #119 en Backend, decisión del usuario. Mobile no necesita cambios: la API es la misma.
+2. Estudio: aprobar el texto de la fase 1, con la frase sugerida por Backend. Mobile lo publica sin tocar el contrato.
+3. Usuario y Backend: autorizar o no la migración de `allowAxialLoad`/`allowInversion`. Si se autoriza, Mobile añade los dos interruptores **después** de que el Backend los publique, y actualiza `createProfileFields` y `profile_contract_v55_test.dart` en la misma PR.
+4. Estudio y ética: decidir el cribado previo (D-5/D-6) antes de tener participantes.
+5. Cualquier cambio de obligatoriedad de `goal_text`/`health_notes`: PR de Backend primero; Mobile lo sigue después.
 
 ## 6. Pendiente
 
