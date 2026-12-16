@@ -72,6 +72,11 @@ GitHub → `Fitsense-Real/MobileApp` → **Settings → Environments → New env
 | `KORA_RELEASE_KEY_PASSWORD` | Contraseña de la clave |
 
 4. **Environment variables:** `KORA_RELEASE_CERT_SHA256` con la huella del paso 1.
+5. **Textos del estudio** (variables opcionales, no secretas, aprobadas por el equipo del estudio):
+   - `KORA_STUDY_CONTACT`: el contacto que muestra la app, en una línea. Por ejemplo, el correo o el teléfono del equipo.
+   - `KORA_PAIN_SAFETY_MESSAGE`: el mensaje de seguridad que la app muestra cuando se registra dolor, y en Ayuda.
+
+   Sin ellas, la app no muestra el mensaje de seguridad y pide escribir al equipo sin dar una dirección. El resumen de cada ejecución indica si están configuradas.
 
 **Con GitHub CLI**, para cargar los secretos sin que pasen por la pantalla ni por el historial. `gh secret set` lee el valor de la entrada estándar o lo pide oculto:
 

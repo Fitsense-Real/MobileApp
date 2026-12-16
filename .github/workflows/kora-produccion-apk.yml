@@ -151,11 +151,25 @@ jobs:
 
       # versionCode = run number of this workflow: always increasing, so each version updates the previous one.
       # Do not rename this file (the run number would restart).
+      # Texts approved by the study team (not secret), from the variables of kora-produccion-firma:
+      # without them the app shows no pain safety message and a generic «contact the team» line.
       - name: Compilacion (release, KORA_ENV=production)
+        env:
+          STUDY_CONTACT: ${{ vars.KORA_STUDY_CONTACT }}
+          PAIN_SAFETY_MESSAGE: ${{ vars.KORA_PAIN_SAFETY_MESSAGE }}
         run: |
-          flutter build apk --release $DEFINES \
+          estudio=()
+          if [ -n "$STUDY_CONTACT" ]; then estudio+=("--dart-define=STUDY_CONTACT=$STUDY_CONTACT"); else echo "::warning::Sin KORA_STUDY_CONTACT: la app pedirá escribir al equipo que invitó a la persona, sin dirección."; fi
+          if [ -n "$PAIN_SAFETY_MESSAGE" ]; then estudio+=("--dart-define=PAIN_SAFETY_MESSAGE=$PAIN_SAFETY_MESSAGE"); else echo "::warning::Sin KORA_PAIN_SAFETY_MESSAGE: la app no mostrará el mensaje de seguridad ante el dolor aprobado por el estudio."; fi
+          flutter build apk --release $DEFINES "${estudio[@]}" \
             ${{ inputs.recuperacion_contrasena && '--dart-define=PASSWORD_RECOVERY_ENABLED=true' || '' }} \
             --build-number=${{ github.run_number }}
+          {
+            echo "### Kora ${{ github.run_number }}"
+            echo "- Recuperación de contraseña: ${{ inputs.recuperacion_contrasena && 'activada' || 'desactivada' }}"
+            echo "- Contacto del estudio: $([ -n "$STUDY_CONTACT" ] && echo configurado || echo 'sin configurar')"
+            echo "- Mensaje de seguridad ante el dolor: $([ -n "$PAIN_SAFETY_MESSAGE" ] && echo configurado || echo 'sin configurar')"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Borrar la clave del runner
         if: always()

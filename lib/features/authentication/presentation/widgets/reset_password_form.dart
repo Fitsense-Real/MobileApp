@@ -63,6 +63,10 @@ context.go(AppRoutes.forgotPassword);
 
 Future<void> _resetPassword() async {
 
+// One confirmation at a time: a second tap would reuse a code that the first
+// one already consumed and show «ya se usó» right after the success.
+if (ref.read(forgotPasswordViewModelProvider).isLoading) return;
+
 if (!_formKey.currentState!.validate()) {
 return;
 }
