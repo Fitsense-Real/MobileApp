@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../core/api/api_error.dart';
 import '../../../shared/widgets/kora_ui.dart';
+import '../../authentication/presentation/providers/auth_provider.dart';
 import '../data/consents_repository.dart';
 import '../domain/legal_documents.dart';
 import 'document_acceptance.dart';
@@ -12,6 +13,11 @@ import 'document_reader_page.dart';
 /// Shown after signing in only when the backend publishes an approved
 /// version of the terms or the privacy policy that this person has not
 /// accepted. One checkbox per document, none pre-checked.
+///
+/// Never a dead end (D6-RECONSENTIMIENTO, docs/estudio/D6_RECONSENTIMIENTO.md):
+/// whoever does not want to accept now can sign out, or open «Participación y
+/// privacidad» to withdraw from the study or delete the account. The research
+/// consent is never asked here: the backend only records it at sign-up.
 class ConsentPage extends ConsumerStatefulWidget {
   const ConsentPage({super.key});
   @override
@@ -48,7 +54,7 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
       maxWidth: 560,
       child: status.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(apiError(e), textAlign: TextAlign.center), const SizedBox(height: 16), KoraButton(label: 'Reintentar', onPressed: () => ref.invalidate(consentStatusProvider))]))),
+        error: (e, _) => Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(apiError(e), textAlign: TextAlign.center), const SizedBox(height: 16), KoraButton(label: 'Reintentar', onPressed: () => ref.invalidate(consentStatusProvider)), const SizedBox(height: 16), _exits()]))),
         data: (data) {
           final pending = data.pendingDocuments;
           return ListView(padding: const EdgeInsets.all(24), children: [
@@ -102,10 +108,40 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
               busy: saving,
               onPressed: pending.every(checked.contains) && !saving ? () => _accept(data) : null,
             ),
+            const SizedBox(height: 24),
+            _exits(),
           ]);
         },
       ),
     );
   }
 
+  /// The ways out of this screen without accepting anything.
+  Widget _exits() => Column(
+        key: const Key('consent-exits'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Si no quieres aceptar estas versiones, no tienes que hacerlo ahora: puedes cerrar sesión. '
+            'En «Participación y privacidad» puedes retirarte del estudio o eliminar tu cuenta.',
+            style: TextStyle(color: Kora.muted, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            key: const Key('consent-participation-privacy'),
+            onPressed: saving ? null : () => context.push(AppRoutes.participationPrivacy),
+            child: const Text('Participación y privacidad'),
+          ),
+          TextButton(
+            key: const Key('consent-sign-out'),
+            onPressed: saving
+                ? null
+                : () async {
+                    await ref.read(authViewModelProvider.notifier).logout();
+                    if (mounted) context.go(AppRoutes.login);
+                  },
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      );
 }
