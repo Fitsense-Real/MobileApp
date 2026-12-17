@@ -139,8 +139,14 @@ void main() {
       }
     });
 
-    test('this test build is generation (no KORA_ENV, debug)', () {
-      expect(ApiConfig.current.environment, KoraEnvironment.generation);
+    // The environment of this test run is the KORA_ENV it was compiled with:
+    // generation without it (plain `flutter test`), production with
+    // `--dart-define=KORA_ENV=production` (CI, before the definitive build).
+    test('this test build uses the KORA_ENV it was compiled with (generation without one)', () {
+      const given = String.fromEnvironment('KORA_ENV');
+      final expected = given.isEmpty ? KoraEnvironment.generation : KoraEnvironment.parse(given);
+      expect(ApiConfig.current.environment, expected);
+      if (expected == KoraEnvironment.production) expect(ApiConfig.current.baseUrl, KoraEnvironment.productionApiBaseUrl);
     }, skip: stagingCheck ? 'staging parameters given' : false);
   });
 

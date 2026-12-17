@@ -1,4 +1,5 @@
 import 'package:fitsense_mobile/core/api/api_error.dart';
+import 'package:fitsense_mobile/core/config/kora_environment.dart';
 import 'package:fitsense_mobile/features/authentication/domain/password_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,9 +16,18 @@ void main() {
     expect(passwordProblem('x' * 72), isNull);
   });
 
+  // The environment is given explicitly: the result must not depend on the
+  // KORA_ENV this test run was compiled with (`flutter test --dart-define=KORA_ENV=production`).
   test('release builds do not tell participants about port 8080', () {
-    expect(connectionErrorMessage(debug: false), isNot(contains('8080')));
-    expect(connectionErrorMessage(debug: false), contains('conexión'));
-    expect(connectionErrorMessage(debug: true), contains('8080'));
+    for (final environment in KoraEnvironment.values) {
+      expect(connectionErrorMessage(debug: false, environment: environment), isNot(contains('8080')), reason: environment.name);
+      expect(connectionErrorMessage(debug: false, environment: environment), contains('conexión'), reason: environment.name);
+    }
+  });
+
+  test('only a generation debug build (local backend) mentions port 8080', () {
+    expect(connectionErrorMessage(debug: true, environment: KoraEnvironment.generation), contains('8080'));
+    expect(connectionErrorMessage(debug: true, environment: KoraEnvironment.develop), isNot(contains('8080')));
+    expect(connectionErrorMessage(debug: true, environment: KoraEnvironment.production), isNot(contains('8080')));
   });
 }

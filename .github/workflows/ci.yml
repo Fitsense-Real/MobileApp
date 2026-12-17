@@ -50,6 +50,12 @@ jobs:
       - name: Pruebas
         run: flutter test
 
+      # The same suite compiled as the participants' build (KORA_ENV=production,
+      # no third-party exercise media): no test may depend on the default
+      # generation environment (docs/distribucion/PRUEBAS_KORA_ENV_PRODUCTION.md).
+      - name: Pruebas con los parametros de produccion (KORA_ENV=production)
+        run: flutter test --dart-define=KORA_ENV=production --dart-define=EXERCISE_MEDIA_LEGACY_SOURCE=false
+
       - name: Compilacion web
         run: flutter build web --release
 
