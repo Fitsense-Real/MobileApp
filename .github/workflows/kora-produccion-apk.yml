@@ -1,0 +1,285 @@
+# Kora (pe.fit.kora, KORA_ENV=production, solo https://api.koralabs.fit): APK oficial para Firebase App
+# Distribution, EXCLUSIVAMENTE desde main (docs/distribucion/APP_DISTRIBUTION_PRODUCCION.md). La rama develop
+# no se distribuye por Firebase. No usa Google Play.
+#
+# - Solo se ejecuta a mano (workflow_dispatch) sobre main: nunca en cada push.
+# - Compila con la clave de firma PERMANENTE de producción (secretos del entorno «kora-produccion-firma») y
+#   comprueba paquete, nombre, versión, huella del certificado y URL del Backend antes de guardar el APK.
+# - La carga a Firebase App Distribution es otro job, en el entorno «firebase-produccion», que exige la
+#   aprobación manual de un revisor y solo distribuye al grupo de evaluadores autorizado (variable del entorno).
+# - En las PR que tocan la compilación, un job de comprobación compila el APK de producción con la clave de
+#   depuración del runner y lo verifica (paquete, versión, URL). Ese APK no se guarda ni se distribuye.
+# Sin secretos en el repositorio: la clave, sus contraseñas y la credencial de Firebase viven en GitHub.
+name: Kora Produccion APK (App Distribution)
+
+on:
+  workflow_dispatch:
+    inputs:
+      subir_a_firebase:
+        description: Subir el APK a Firebase App Distribution tras la aprobación del entorno firebase-produccion
+        type: boolean
+        default: false
+      notas:
+        description: Notas de la versión para los evaluadores
+        type: string
+        default: Kora - versión para evaluadores
+      recuperacion_contrasena:
+        description: Mostrar la recuperación de contraseña (solo si el Backend de producción ya envía los correos)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/kora-produccion-apk.yml
+      - tool/release/**
+      - android/**
+      - lib/core/api/**
+      - lib/core/config/**
+      - pubspec.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kora-produccion-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  # Parámetros fijos de la versión oficial (los mismos que comprueba tool/release/verificar_parametros_play.sh).
+  DEFINES: >-
+    --dart-define=KORA_ENV=production
+    --dart-define=ACCOUNT_DELETION_ENABLED=true
+    --dart-define=ACCOUNT_DELETION_WEB_URL=https://koralabs.fit/eliminar-cuenta.html
+    --dart-define=PRIVACY_POLICY_URL=https://koralabs.fit/privacidad.html
+    --dart-define=EXERCISE_MEDIA_LEGACY_SOURCE=false
+
+jobs:
+  # PR: the production build still compiles and passes the APK checks. Debug key, nothing kept or distributed.
+  comprobacion:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compilacion de comprobacion (KORA_ENV=production, clave de depuracion)
+        run: |
+          flutter pub get
+          rm -f android/key.properties
+          flutter build apk --release $DEFINES --build-number=${{ github.run_number }}
+      - name: Verificacion del APK (paquete, nombre, version, firma y URL)
+        run: tool/release/verificar_apk_produccion.sh build/app/outputs/flutter-apk/app-release.apk ${{ github.run_number }}
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Secrets of the permanent production key. Restrict this environment to the main branch
+    # (Settings → Environments → kora-produccion-firma → Deployment branches: main).
+    environment: kora-produccion-firma
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      apk: ${{ steps.apk.outputs.nombre }}
+      version: ${{ steps.apk.outputs.version }}
+    steps:
+      - name: Solo main
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "La distribución oficial solo se compila desde main (ref: $GITHUB_REF). develop no se distribuye por Firebase."; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      # The signing key may only be read from main: refuse to build if the environment allows other branches.
+      - name: Entorno kora-produccion-firma solo para main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tool/release/verificar_entorno_github.sh kora-produccion-firma
+
+      - name: El codigo es la punta de main
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ] || { echo "El commit $GITHUB_SHA no es la punta actual de main: vuelve a lanzar el flujo."; exit 1; }
+          echo "main @ $GITHUB_SHA"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Dependencias, analisis y pruebas
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          # The definitive build is preceded by the whole suite compiled with its own parameters
+          # (KORA_PLAY_PARAMETERS_CHECK turns on the release-parameter tests, as verificar_parametros_play.sh does).
+          flutter test $DEFINES --dart-define=KORA_PLAY_PARAMETERS_CHECK=true
+
+      - name: Parametros de produccion (KORA_ENV=production, solo api.koralabs.fit)
+        run: tool/release/verificar_parametros_play.sh
+
+      # The permanent production key: the same one for every version, so testers can always update.
+      # Without it (or without its expected fingerprint) nothing is built: never a temporary key.
+      - name: Firma permanente de produccion
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KORA_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KORA_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KORA_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KORA_RELEASE_KEY_PASSWORD }}
+          HUELLA: ${{ vars.KORA_RELEASE_CERT_SHA256 }}
+        run: |
+          falta=""
+          [ -n "$KEYSTORE_BASE64" ] || falta="$falta KORA_RELEASE_KEYSTORE_BASE64"
+          [ -n "$KEYSTORE_PASSWORD" ] || falta="$falta KORA_RELEASE_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || falta="$falta KORA_RELEASE_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || falta="$falta KORA_RELEASE_KEY_PASSWORD"
+          [ -n "$HUELLA" ] || falta="$falta KORA_RELEASE_CERT_SHA256(variable)"
+          [ -z "$falta" ] || { echo "Falta la clave permanente de producción en el entorno kora-produccion-firma:$falta. No se compila con una clave temporal."; exit 1; }
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kora-release.jks"
+          { echo "storeFile=$RUNNER_TEMP/kora-release.jks"; echo "storePassword=$KEYSTORE_PASSWORD"; echo "keyAlias=$KEY_ALIAS"; echo "keyPassword=$KEY_PASSWORD"; } > android/key.properties
+
+      # versionCode = run number of this workflow: always increasing, so each version updates the previous one.
+      # Do not rename this file (the run number would restart).
+      # Texts approved by the study team (not secret), from the variables of kora-produccion-firma:
+      # without them the app shows no pain safety message and a generic «contact the team» line.
+      - name: Compilacion (release, KORA_ENV=production)
+        env:
+          STUDY_CONTACT: ${{ vars.KORA_STUDY_CONTACT }}
+          PAIN_SAFETY_MESSAGE: ${{ vars.KORA_PAIN_SAFETY_MESSAGE }}
+          # M-06: la versión para participantes nunca usa la copia de GitHub del dataset (DEFINES).
+          # Solo muestra medios alojados en estos hosts, y solo si consta la licencia que los cubre.
+          MEDIA_HOSTS: ${{ vars.KORA_EXERCISE_MEDIA_HOSTS }}
+          MEDIA_LICENSE: ${{ vars.KORA_EXERCISE_MEDIA_LICENSE_REF }}
+        run: |
+          estudio=()
+          if [ -n "$STUDY_CONTACT" ]; then estudio+=("--dart-define=STUDY_CONTACT=$STUDY_CONTACT"); else echo "::warning::Sin KORA_STUDY_CONTACT: la app pedirá escribir al equipo que invitó a la persona, sin dirección."; fi
+          if [ -n "$PAIN_SAFETY_MESSAGE" ]; then estudio+=("--dart-define=PAIN_SAFETY_MESSAGE=$PAIN_SAFETY_MESSAGE"); else echo "::warning::Sin KORA_PAIN_SAFETY_MESSAGE: la app no mostrará el mensaje de seguridad ante el dolor aprobado por el estudio."; fi
+          if [ -n "$MEDIA_HOSTS" ]; then
+            if [ -z "$MEDIA_LICENSE" ]; then echo "::error::KORA_EXERCISE_MEDIA_HOSTS sin KORA_EXERCISE_MEDIA_LICENSE_REF: no se muestran medios sin licencia documentada (M-06)."; exit 1; fi
+            if echo ",$MEDIA_HOSTS," | grep -Eiq ',[[:space:]]*(raw\.githubusercontent\.com|github\.com|([a-z0-9-]+\.)*gymvisual\.com)[[:space:]]*,'; then echo "::error::KORA_EXERCISE_MEDIA_HOSTS solo admite almacenamiento propio, no la copia de terceros ni el sitio de Gym visual (M-06)."; exit 1; fi
+            estudio+=("--dart-define=EXERCISE_MEDIA_HOSTS=$MEDIA_HOSTS")
+          else
+            echo "::notice::M-06: sin medios de ejercicios (no hay licencia documentada); la app muestra solo texto e instrucciones."
+          fi
+          flutter build apk --release $DEFINES "${estudio[@]}" \
+            ${{ inputs.recuperacion_contrasena && '--dart-define=PASSWORD_RECOVERY_ENABLED=true' || '' }} \
+            --build-number=${{ github.run_number }}
+          {
+            echo "### Kora ${{ github.run_number }}"
+            echo "- Recuperación de contraseña: ${{ inputs.recuperacion_contrasena && 'activada' || 'desactivada' }}"
+            echo "- Contacto del estudio: $([ -n "$STUDY_CONTACT" ] && echo configurado || echo 'sin configurar')"
+            echo "- Mensaje de seguridad ante el dolor: $([ -n "$PAIN_SAFETY_MESSAGE" ] && echo configurado || echo 'sin configurar')"
+            echo "- Medios de ejercicios (M-06): $([ -n "$MEDIA_HOSTS" ] && echo "hosts autorizados ($MEDIA_HOSTS) · licencia: $MEDIA_LICENSE" || echo 'desactivados (sin licencia documentada)')"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Borrar la clave del runner
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/kora-release.jks"
+
+      - name: Verificacion del APK (paquete, nombre, version, firma permanente y URL)
+        id: apk
+        env:
+          HUELLA: ${{ vars.KORA_RELEASE_CERT_SHA256 }}
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          tool/release/verificar_apk_produccion.sh "$apk" ${{ github.run_number }} "$HUELLA"
+          version=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          nombre="kora-${version}-${{ github.run_number }}.apk"
+          mv "$apk" "build/$nombre"
+          (cd build && sha256sum "$nombre" | tee "$nombre.sha256")
+          echo "nombre=$nombre" >> "$GITHUB_OUTPUT"
+          echo "version=$version (${{ github.run_number }})" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.nombre }}
+          path: |
+            build/${{ steps.apk.outputs.nombre }}
+            build/${{ steps.apk.outputs.nombre }}.sha256
+          retention-days: 7
+          if-no-files-found: error
+
+  firebase:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.subir_a_firebase && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Configure in Settings → Environments → firebase-produccion: required reviewers (manual approval) and
+    # Deployment branches: main. The job waits there until someone approves.
+    environment: firebase-produccion
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      # pe.fit.kora in the Firebase project kora-fitpe (the existing app; no other app is registered).
+      FIREBASE_APP_ID: '1:201817196613:android:9887754ad67c85cd5f3b2c'
+    steps:
+      - name: Requisitos
+        env:
+          GRUPOS: ${{ vars.FIREBASE_TESTER_GROUPS }}
+          WIF_PROVIDER: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          WIF_SA: ${{ vars.FIREBASE_WIF_SERVICE_ACCOUNT }}
+          CREDENCIALES: ${{ secrets.FIREBASE_APP_DISTRIBUTION_SA }}
+        run: |
+          [ -n "$GRUPOS" ] || { echo "Falta la variable FIREBASE_TESTER_GROUPS del entorno firebase-produccion (grupo de evaluadores autorizado)."; exit 1; }
+          if [ -n "$WIF_PROVIDER" ] && [ -n "$WIF_SA" ]; then echo "Autenticación: Workload Identity Federation ($WIF_SA)."
+          elif [ -n "$CREDENCIALES" ]; then echo "Autenticación: clave JSON de la cuenta de servicio (FIREBASE_APP_DISTRIBUTION_SA)."
+          else echo "Falta la autenticación de Firebase: variables FIREBASE_WIF_PROVIDER y FIREBASE_WIF_SERVICE_ACCOUNT (recomendado) o el secreto FIREBASE_APP_DISTRIBUTION_SA."; exit 1; fi
+          echo "Se distribuye ${{ needs.build.outputs.apk }} (${{ needs.build.outputs.version }}) a: $GRUPOS"
+
+      - uses: actions/checkout@v4
+
+      # The approval may arrive later: the version must still be the latest commit of main, and the
+      # environment must really require a reviewer and allow only main (never an unapproved upload).
+      - name: Sigue siendo la punta de main y el entorno exige aprobacion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          punta=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [ "$punta" = "$GITHUB_SHA" ] || { echo "main avanzó mientras se esperaba la aprobación ($GITHUB_SHA → $punta): no se distribuye; vuelve a lanzar el flujo."; exit 1; }
+          tool/release/verificar_entorno_github.sh firebase-produccion revisores
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.apk }}
+
+      - name: Integridad del APK
+        run: sha256sum -c "${{ needs.build.outputs.apk }}.sha256"
+
+      - name: Autenticacion (Workload Identity Federation)
+        if: vars.FIREBASE_WIF_PROVIDER != '' && vars.FIREBASE_WIF_SERVICE_ACCOUNT != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_WIF_SERVICE_ACCOUNT }}
+
+      - name: Subida a Firebase App Distribution
+        env:
+          GRUPOS: ${{ vars.FIREBASE_TESTER_GROUPS }}
+          NOTAS: ${{ inputs.notas }}
+          CREDENCIALES: ${{ secrets.FIREBASE_APP_DISTRIBUTION_SA }}
+        run: |
+          if [ -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]; then
+            umask 077
+            printf '%s' "$CREDENCIALES" > "$RUNNER_TEMP/sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          fi
+          npx --yes firebase-tools@14.27.0 appdistribution:distribute "${{ needs.build.outputs.apk }}" \
+            --project kora-fitpe --app "$FIREBASE_APP_ID" --groups "$GRUPOS" --release-notes "$NOTAS"
+          rm -f "$RUNNER_TEMP/sa.json"

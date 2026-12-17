@@ -14,13 +14,17 @@ class AppRoutes {
   static const dashboard = "/dashboard";
   static const accountSetup = "/account-setup";
 
-  static const profile = "/profile";
+  /// Perfil → Participación y privacidad → Eliminar mi cuenta y mis datos
+  /// personales (hidden with ACCOUNT_DELETION_ENABLED=false).
+  static const deleteAccount = "/cuenta/eliminar";
 
-  static const assessment = "/assessment";
+  /// Perfil → Cuenta → Participación y privacidad (also from Perfil →
+  /// Configuración): withdrawing from the study and deleting the account, as
+  /// two separate decisions.
+  static const participationPrivacy = "/cuenta/participacion-y-privacidad";
+
+  /// Acceptance of newly published terms / privacy policy (backend V63).
+  static const consents = "/consentimientos";
 
   static const workout = "/workout";
-
-  static const progress = "/progress";
-
-  static const settings = "/settings";
 }

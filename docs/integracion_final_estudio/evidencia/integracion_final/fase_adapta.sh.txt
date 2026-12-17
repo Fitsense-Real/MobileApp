@@ -1,0 +1,20 @@
+#!/bin/bash
+# Adaptacion semanal real: etapa prepare con el reloj real; Backend reiniciado con libfaketime (solo su proceso) el lunes
+# 07/12/2026 07:29 UTC (02:29 en Lima); la tarea de cierres atrasados (:30) y el cierre semanal corren como en produccion.
+set -u
+BE=$1; S=${ARNES}; OUT=$S/final_adapta; mkdir -p $OUT; EV=$OUT/evidencia.txt; : > $EV
+API=http://localhost:8080/api/v1
+start() { pkill -f '[f]itsense-backend-0.0.1-SNAPSHOT.jar'; sleep 3; (FT="${1:-}" BACKEND_DIR=$BE DB=kora_final_adapta nohup $S/backend_final.sh T-QA-3 si > $OUT/backend$2.log 2>&1 &); for i in $(seq 1 90); do curl -sf $API/legal-documents >/dev/null && break; sleep 2; done; }
+su postgres -c "dropdb --if-exists kora_final_adapta && createdb kora_final_adapta"
+start "" 1
+echo "# Adaptacion · Backend $(git -C $BE rev-parse --short HEAD) · base kora_final_adapta · $(date -u +%FT%TZ)" >> $EV
+export PATH=/opt/flutter/bin:$PATH KORA_LIVE_API_BASE_URL=$API KORA_LIVE_PASSWORD=$AUDIT_PASSWORD KORA_FINAL_STATE=$OUT/estado.json
+cd /home/user/MobileApp; cp $S/integracion_final_live_test.dart test/live/
+KORA_FINAL_STAGE=prepare flutter test --reporter expanded test/live/integracion_final_live_test.dart 2>&1 | grep -E "^FINAL|All tests|Some tests|\[E\]|Expected|Actual" >> $EV
+start "@2026-12-07 07:29:00" 2
+echo "Backend reiniciado con reloj $(grep -o 'Started Fitsense[^(]*' $OUT/backend2.log | head -1)· fecha del proceso: lunes 07/12 07:29 UTC" >> $EV
+sleep 100
+grep -oE "(cierre|Cierre|CIERRE|weekly|WeeklyCycle|atrasad)[^\"]{0,160}" $OUT/backend2.log | head -8 >> $EV
+KORA_FINAL_STAGE=adapt flutter test --reporter expanded test/live/integracion_final_live_test.dart 2>&1 | grep -E "^FINAL|All tests|Some tests|\[E\]|Expected|Actual" >> $EV
+rm -f test/live/integracion_final_live_test.dart
+echo fin >> $EV

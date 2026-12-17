@@ -1,0 +1,1 @@
+Copias del HTML público de koralabs.fit (Fitsense-Real/LandingPage, commit 716a1de, 29/11/2026), solo para las pruebas del lector de documentos legales. No son la fuente de los documentos: la app los descarga de las direcciones que publica el Backend.

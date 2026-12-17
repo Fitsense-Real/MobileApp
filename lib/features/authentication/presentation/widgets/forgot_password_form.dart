@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:fitsense_mobile/features/authentication/domain/email_format.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,6 +32,12 @@ class _ForgotPasswordFormState
   TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _emailController.text = ref.read(forgotPasswordViewModelProvider).email;
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     super.dispose();
@@ -41,6 +48,10 @@ class _ForgotPasswordFormState
   // ============================================================
 
   Future<void> _sendEmail() async {
+
+    // One request at a time: a double tap or Enter while sending must not send
+    // another recovery e-mail (the button is only disabled after the rebuild).
+    if (ref.read(forgotPasswordViewModelProvider).isLoading) return;
 
     if (!_formKey.currentState!.validate()) {
       return;
@@ -166,7 +177,7 @@ class _ForgotPasswordFormState
                         title:
                         "¿Olvidaste tu contraseña?",
                         subtitle:
-                        "No te preocupes. Ingresa el correo asociado a tu cuenta y te enviaremos un enlace para recuperar el acceso.",
+                        "No te preocupes. Ingresa el correo asociado a tu cuenta y te enviaremos un código para restablecer tu contraseña.",
                       )
                           .animate()
                           .fade(
@@ -225,11 +236,7 @@ class _ForgotPasswordFormState
                               "Ingrese su correo electrónico";
                           }
 
-                          if (!RegExp(
-                            r'^[\w\-.]+@([\w\-]+\.)+[\w\-]{2,4}$',
-                          ).hasMatch(
-                            value.trim(),
-                          )) {
+                          if (!looksLikeEmail(value)) {
                             return
                               "Ingrese un correo válido";
                           }
@@ -264,7 +271,7 @@ class _ForgotPasswordFormState
 
                       FSButton(
                         text:
-                        "Enviar enlace",
+                        "Enviar código",
                         isLoading:
                         state.isLoading,
                         onPressed:
@@ -298,7 +305,30 @@ class _ForgotPasswordFormState
 
                       const SizedBox(
                         height:
-                        AppSpacing.lg,
+                        AppSpacing.md,
+                      ),
+
+                      const Text(
+                        'Si el correo corresponde a una cuenta de Kora, te llegará un código. Caduca a los 30 minutos y sirve una sola vez. '
+                        'Si no llega en unos minutos, revisa la carpeta de correo no deseado.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14, height: 1.45),
+                      ),
+
+                      TextButton(
+                        key: const Key('have-code'),
+                        onPressed: state.isLoading
+                            ? null
+                            : () {
+                                ref.read(forgotPasswordViewModelProvider.notifier).rememberEmail(_emailController.text);
+                                context.push(AppRoutes.resetPassword);
+                              },
+                        child: const Text('Ya tengo un código'),
+                      ),
+
+                      const SizedBox(
+                        height:
+                        AppSpacing.sm,
                       ),
 
                       // ==========================================
@@ -452,18 +482,21 @@ class _SecurityMessage extends StatelessWidget {
           Icons
               .verified_user_outlined,
           size: 14,
-          color: Color(0xFF8D9999),
+          color: Color(0xFF5E7865),
         ),
 
         SizedBox(
           width: 7,
         ),
 
-        Text(
-          "Tu información está protegida",
-          style: TextStyle(
-            color: Color(0xFF8D9999),
-            fontSize: 12,
+        // Flexible: with large system text the line wraps instead of overflowing.
+        Flexible(
+          child: Text(
+            "Tu información está protegida",
+            style: TextStyle(
+              color: Color(0xFF5E7865),
+              fontSize: 13,
+            ),
           ),
         ),
       ],

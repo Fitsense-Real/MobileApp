@@ -13,13 +13,5 @@ class RouteNames {
 
   static const dashboard = "dashboard";
 
-  static const profile = "profile";
-
-  static const assessment = "assessment";
-
   static const workout = "workout";
-
-  static const progress = "progress";
-
-  static const settings = "settings";
 }

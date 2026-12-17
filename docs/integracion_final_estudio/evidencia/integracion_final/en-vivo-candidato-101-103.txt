@@ -1,0 +1,148 @@
+# Integracion final · cand · Backend c8e1f0b309605b02c67b0dbd46ea967925672bb3 (Merge remote-tracking branches 'pr/101', 'pr/102' and 'pr/103' into HEAD)
+# Mobile 2eb09200722ca175d83f9ccd7a7d69f92cacf407 · base kora_final_cand (local, aislada) · 2026-11-28T21:11:50Z
+Started FitsenseApplication in 15.099 seconds
+== consentimientos_live_test
++0: loading /home/user/MobileApp/test/live/consentimientos_live_test.dart
++0: I-02 · no documents published: nothing to accept, sign-up stays closed in the app
++0 ~1: with the synthetic documents published and enforcement on (setUpAll)
++0 ~1: with the synthetic documents published and enforcement on I-01 · published documents: the three types, their versions and addresses
++1 ~1: with the synthetic documents published and enforcement on I-05 · wrong terms version: refused, no account
++2 ~1: with the synthetic documents published and enforcement on I-06 · wrong privacy version: refused, no account
++3 ~1: with the synthetic documents published and enforcement on I-07 · acceptedStudyConsentVersion missing while required: refused, no account
++4 ~1: with the synthetic documents published and enforcement on I-08 · wrong study consent version: refused, no account
++5 ~1: with the synthetic documents published and enforcement on I-04 / I-09 · valid versions: account created; the history has exactly what was read
++6 ~1: with the synthetic documents published and enforcement on I-10 · without participation: the definitive sign-up refuses it (Backend #96) or the account gets no plan
++7 ~1: with the synthetic documents published and enforcement on I-11 · active participant: profile and first plan by the rules engine
++8 ~1: with the synthetic documents published and enforcement on I-14 · generation again while a plan exists: the same plan, nothing overwritten
++9 ~1: with the synthetic documents published and enforcement on I-12 · withdrawn participant: no new plan, withdrawal recorded, not reactivated
++10 ~1: with the synthetic documents published and enforcement on I-13 · 429 after repeated wrong passwords: message and how long to wait
++11 ~1: with the synthetic documents published and enforcement on (tearDownAll)
++11 ~1: All tests passed!
+== integracion_final_live_test
++0: loading /home/user/MobileApp/test/live/integracion_final_live_test.dart
++0: integración (setUpAll)
++0: integración F-03 sesión persistente: el token guardado sigue valiendo al reabrir la app; sin token, 401
+FINAL F-03 GET /users/me con el token guardado (app reabierta) → 200 misma cuenta
+FINAL F-03 sin token → 401
++1: integración F-04 perfil: se crea una vez y se lee tal cual
+FINAL F-04 perfil: daysPerWeek=3 availableDays=[1, 3, 5] sessionMinutes=45 goal=GENERAL_FITNESS
++2: integración F-05/F-06 generación inicial asíncrona: una operación hasta COMPLETED; repetirla no genera otro plan
+FINAL F-05 POST /users/me/plan/generation → operación completed tras 1 consultas, planId=2, semana 2026-11-30
+FINAL F-06 segunda petición (doble toque/reintento) → completed, planId=2 (el mismo)
+FINAL F-06 historial (P2): 1 plan(es) [2]; actual 2 con 3 sesiones
++3: integración F-11 historial y adaptaciones (P2) y limitaciones: las consultas de la app responden y se leen
+FINAL F-11 GET /users/me/plan/adaptations → 0 (primera semana: ninguna adaptación todavía); limitaciones: 2
++4: integración F-08/F-09/F-12 registro de ejercicios: sesión parcial, porcentaje calculado por el Backend; métricas legibles
+FINAL F-09 sesión parcial: 7 de 8 ejercicios → 87.5 % COMPLETED
+FINAL F-12 GET /users/me/metrics/weekly → 0 semana(s) cerrada(s) (la adherencia aparece al cerrar la semana: etapa adapt)
++5: integración F-16 cambio de cuenta: cada token ve solo su cuenta y su plan
+FINAL F-16 A plan=2; B plan=3 (completed); B ve su correo=true, su objetivo=«Cuenta B»
+FINAL F-16 B pide el plan de A → 404 (no lo ve)
++6: integración F-15 cierre de sesión: el teléfono se desvincula; el token borrado ya no se usa
+FINAL F-15 teléfonos de la cuenta: 0 → registro (creado) 1 → desvinculación al cerrar sesión 0
++7: integración F-13 retirada: ningún plan nuevo; sin plan, la generación se rechaza con código estable y sin id interno
+FINAL F-13 POST /users/me/withdraw → withdrawnAt=true
+FINAL F-13 generación tras retirarse (ya tenía plan) → completed, planId=3: el plan existente, ninguno nuevo
+FINAL F-13 planes de la cuenta: 1 antes, 1 después
+FINAL F-13 retirada sin plan, generación → 422 PARTICIPACION_NO_VIGENTE «En este momento no es posible preparar tu rutina. Si persiste, contacta al equipo del estudio.»
+FINAL F-13 consentimiento del estudio retirado: true
++8: integración C8 errores: ningún mensaje lleva el id interno de la cuenta (#103)
+FINAL C8 plan ajeno o inexistente → 404  «Plan no encontrado: 999999»
+FINAL C8 perfil duplicado → 422  «El usuario ya tiene un perfil. Usa PUT para actualizarlo.»
+FINAL C8 sesión inexistente → 404  «Sesion no encontrado: 999999»
+FINAL C8 mensajes con el id interno de la cuenta: 0 de 3
++9: integración (tearDownAll)
++9: recuperación de contraseña (#102), con la app F-14 dos códigos: el primero deja de servir, el segundo cambia la clave y no se reutiliza
+FINAL F-14 confirmar con el PRIMER código → 400  «El código no es válido, ya se usó o caducó. Solicita uno nuevo.»
+FINAL F-14 confirmar con el SEGUNDO código → aceptado (204) «sin error»
+FINAL F-14 reutilizar el segundo código → 400 «El código no es válido, ya se usó o caducó. Solicita uno nuevo.»
+FINAL F-14 login con la clave nueva → 200; sesión anterior (token viejo) → 401
++10: adaptación semanal (reloj del Backend adelantado) prepare: participante con plan; una sesión completa y otra parcial en la semana medida
++10 ~1: adaptación semanal (reloj del Backend adelantado) adapt: tras el cierre semanal real, el plan nuevo, la adaptación y la adherencia se leen en la app (P2)
++10 ~2: All tests passed!
+cuentas con plan: 2 (motor de reglas)
+== timed_exercise_live_test
++0: loading /home/user/MobileApp/test/live/timed_exercise_live_test.dart
++0: (setUpAll)
++0: complete session: «Lo completé» on a timed exercise is 100 %, the one-series value of main was 33 %
+COMPLETA workout=13 ejercicio=103 3x90 s: una serie (90s) → 33.33 % PARTIAL; todas (270s) → 100.0 % COMPLETED; sesión 100.0 % COMPLETED
++1: partial session: only the seconds really done count; the session is the mean the backend computes
+PARCIAL workout=15 ejercicio=117: 150/270 s → 55.56 % PARTIAL; sesión 94.45 % COMPLETED (media de 8 ejercicios = 94.44 %)
++2: whole workout report («Ya lo hice»): «Lo completé» on every exercise is 100 %
+REPORTE workout=14: 3x90=270s, 3x90=270s, 3x90=270s, 2x30=60s → sesión 100.0 %
++3: (tearDownAll)
++3: All tests passed!
+== pain_o20_live_test
++0: loading /home/user/MobileApp/test/live/pain_o20_live_test.dart
++0: pain skip → /effective, blocked prescriptions, 422, identification with unrelated, reactivation
+O20 omisión por dolor: entrenamiento 10 con ejercicios [853, 878, 939, 973, 1075, 1096, 1097, 1261]
+O20 /effective: 8 DIRECT sin confirmar, 3 EQUIVALENT y 3 PRECAUTION provisionales
+O20   equivalent 5 «Flexiones de pecho»: Es una variante de «Flexión», de la sesión en la que reportaste dolor, mientras confirmamos qué te dolió.
+O20   precaution 7 «Flexiones inclinadas»: Es el mismo movimiento que «Flexión», con otro ángulo o apoyo, mientras confirmamos qué te dolió.
+O20   precaution 495 «Flexión declinada»: Es el mismo movimiento que «Flexión», con otro ángulo o apoyo, mientras confirmamos qué te dolió.
+O20 /confirmation-requests: sesión 10 2026-11-30, confirmationRequired=false, 8 ejercicios
+O20 plan releído (4 v1): 2 entrenamientos abiertos, 4 prescripciones con dolor_registrado = exactamente las de /effective
+O20 explicación en la app: «Estaba en una sesión en la que reportaste dolor sin indicar qué ejercicio fue.»
+O20 trabajo en ejercicio bloqueado 81 → 422 SESION_BLOQUEADA_POR_SEGURIDAD
+O20 como no realizado → 200 (1 registro); permitido 82 → 200
+O20 identificado también como no relacionado → 422 «El ejercicio que te dolio no puede ser a la vez no relacionado.»
+O20 identificación (939, no relacionados {878}) → 200: levantados [878], no levantados {}, siguen excluidos [853, 973, 1075, 1096, 1097, 1261], equivalentes 0
+O20 identificar dos veces → 404
+O20 reactivación de 939 → 200 (candidatoHoy=true); salen también sus 0 derivados; quedan 12 exclusiones efectivas
++1: All tests passed!
+== zz_o20_validacion_opcion_a_live_test
++0: loading /home/user/MobileApp/test/live/zz_o20_validacion_opcion_a_live_test.dart
++0: S1 S4 S5 S8 · pain skip, blocked prescriptions, 422 on live and retroactive records, session with the rest
+O20 cuenta A (casa, peso corporal): plan 6 semana 2026-11-30, 3 entrenamientos
+O20 S5 acción: omitir 16 por dolor → POST /workouts/16/skip {"reason":"PAIN_OR_DISCOMFORT"}
+O20 S5 GET /pain-exclusions/confirmation-requests → sesión 16 (2026-11-30), 8 ejercicios, confirmationRequired=false (aún no se pide de forma activa)
+O20 S5 GET /pain-exclusions/effective → 8 DIRECT sin confirmar, 1 derivadas
+O20 S1 GET /plan/current → entrenamiento 17: prescripción 129 «Gancho de izquierda (boxeo)» safetyBlockReason=dolor_registrado; safetyBlocked=false
+O20 S1 Flutter muestra: «No disponible por ahora. Estaba en una sesión en la que reportaste dolor sin indicar qué ejercicio fue.»
+O20 S8 POST /workouts/17/report con trabajo en el bloqueado → 422 SESION_BLOQUEADA_POR_SEGURIDAD: el ejercicio prescrito 129 ya no es seguro para ti (dolor_registrado). Solo puede registrarse como omitido.; el entrenamiento sigue SCHEDULED
+O20 S4 PUT /sessions/6/exercises/129 completo → 422 SESION_BLOQUEADA_POR_SEGURIDAD: el ejercicio prescrito 129 ya no es seguro para ti (dolor_registrado). Solo puede registrarse como omitido.
+O20 S4 PUT … mismo ejercicio parcial (1 serie, 3 reps) → 422 SESION_BLOQUEADA_POR_SEGURIDAD: el ejercicio prescrito 129 ya no es seguro para ti (dolor_registrado). Solo puede registrarse como omitido.
+O20 S4 PUT … como no realizado → 200 (PUT /sessions/6/exercises/129 {"actualSets":0,"actualRepsTotal":0,"actualDurationSeconds":0,"actualLoadKg":0,"skipReason":"PAIN_OR_DISCOMFORT"})
+O20 S4 6 permitidos completados → 200; finalizar → PARTIAL 75.0 % (8 registros, uno por ejercicio)
++1: S12 · a new login (app closed and reopened): the same restrictions and history, from the backend
+O20 S12 nuevo inicio de sesión: /effective 9 exclusiones (las mismas); entrenamiento 17 sigue PARTIAL; 3 prescripciones abiertas siguen bloqueadas; plan 6 en /plans
++2: S6 S7 S8 S10 · identification with unrelatedExerciseIds, invalid answers, reactivation refused and authorized
+O20 S8 identificado también como no relacionado: la app lo rechaza («El ejercicio que te dolió no puede ser a la vez uno que no tuvo que ver.»); si se enviara → 422 El ejercicio que te dolio no puede ser a la vez no relacionado.
+O20 S8 no relacionado de otra sesión (1097): la app lo rechaza; si se enviara → 422 El ejercicio 1097 no esta pendiente de confirmar en esa sesion: solo se pueden declarar no relacionados los demas ejercicios de la misma sesion.
+O20 S8 identificar un ejercicio que no es de esa sesión (1097) → 404 Dolor de sesion sin identificar del ejercicio no encontrado: 1097
+O20 S7 petición enviada: POST /users/me/pain-exclusions/1076/identification {"confirmPain":true,"plannedWorkoutId":16,"unrelatedExerciseIds":[1118,1334]}
+O20 S6/S7 respuesta 200: levantados [1118, 1334], no levantados {}, siguen excluidos [973, 1093, 1138, 1150, 1308], equivalentes [], nota «Queda confirmado: este ejercicio, sus variantes equivalentes y el mismo movimiento con otro angulo no vuelven a tus planes hasta que pidas reactivarlo. Los ejercicios que confirmaste como no relacionados vuelven a considerarse; los demas de esa sesion siguen excluidos hasta que lo confirmes.»
+O20 S6 /effective: 1076 confirmado (canIdentify=false), explicación «Lo marcaste con dolor.»; S7 los no relacionados levantados ya no están; los no nombrados siguen; el plan releído sigue exactamente a /effective
+O20 S8 identificar dos veces → 404 Dolor de sesion sin identificar del ejercicio no encontrado: 1076
+O20 S10 reactivar sin confirmación explícita (confirmNoPain=false) → 422 Para volver a considerar este ejercicio confirma de forma explicita que lo pides tu.; sigue excluido
+O20 S10 reactivar el derivado PRECAUTION 899 (canReactivate=false, la app no lo ofrece) → 404 Exclusion por dolor activa del ejercicio no encontrado: 899; sigue excluido
+O20 S10 POST /pain-exclusions/1076/reactivation → 200 (candidatoHoy=true); sale de /effective con sus derivados
+O20 Historial: entrenamiento 17 sigue PARTIAL tras identificar y reactivar; sin sesión abierta
++3: S2 S3 · equivalents and precautions: listed, explained, blocked wherever prescribed, not reactivable
+O20 cuenta eq0 (gimnasio): 0 derivadas; 0 en rutinas abiertas (todas bloqueadas)
+O20 cuenta eq1 (casa): 1 derivadas; 0 en rutinas abiertas (todas bloqueadas)
+O20 S2 EQUIVALENT 1098 «Flexión en pared versión 2» de 1097 «Flexión en pared» (nivel VARIANTE_MISMO_EJERCICIO): provisional, canReactivate=false; reactivarlo → 404 Exclusion por dolor activa del ejercicio no encontrado: 1098. Flutter: «Es una variante de «Flexión en pared», de la sesión en la que reportaste dolor, mientras confirmamos qué te dolió.»
+O20 cuenta eq2 (gimnasio): 1 derivadas; 0 en rutinas abiertas (todas bloqueadas)
+O20 S3 PRECAUTION 899 «Flexión de escápula en banco inclinado» de 1138 «Flexión de escápula» (nivel PRECAUCION_OTRO_ANGULO): provisional, canReactivate=false; reactivarlo → 404 Exclusion por dolor activa del ejercicio no encontrado: 899. Flutter: «Es el mismo movimiento que «Flexión de escápula», con otro ángulo o apoyo, mientras confirmamos qué te dolió.»
++4: All tests passed!
+== push_backend_live_test
++0: loading /home/user/MobileApp/test/live/push_backend_live_test.dart
++0: Mobile push code against the real backend contract
++1: All tests passed!
+== push_generation_live_test
++0: loading /home/user/MobileApp/test/live/push_generation_live_test.dart
++0: A · permission already granted: no sheet, synchronised directly, PUT 201 before the generation; restored session renews
+FCM installation ID (registered): fid-sintetico-gen-a-cand
+FCM installation ID (registered): fid-sintetico-gen-a-cand
++1: B · new user accepts the sheet: Android permission, PUT 201, and only then the generation
+FCM installation ID (registered): fid-sintetico-gen-b-cand
++2: C · new user picks «Ahora no»: the generation goes on, no device
++3: All tests passed!
+== 429 inicio de sesion desde el origen web (http://localhost:5050)
+429 tras 6 intentos
+HTTP/1.1 429 
+Access-Control-Allow-Origin: http://localhost:5050
+Access-Control-Expose-Headers: Retry-After
+Retry-After: 899
+cuerpo: 429 ['DEMASIADAS_SOLICITUDES'] «Demasiados intentos de inicio de sesion. Espera antes de volver a intentarlo.»
+fin 21:13:12
