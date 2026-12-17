@@ -113,6 +113,11 @@ Qué no cambia:
 | B6 | **Elegibilidad** | Mientras el reconsentimiento esté pendiente y vencido, `PARTICIPACION_NO_VIGENTE` lleva en `details[1]` el motivo `RECONSENTIMIENTO_PENDIENTE`. Así Mobile muestra la pantalla correcta y no la genérica. Qué ocurre con el plan de la semana en curso es la decisión D6-c |
 | B7 | **No aceptar** | No hay un endpoint de «rechazo». Quien no quiere la v2 dispone de:<ul><li>la retirada existente (`POST /users/me/withdraw`), que conserva la cuenta;</li><li>la eliminación existente;</li><li>no hacer nada, con las consecuencias de B6.</li></ul> |
 | B8 | **Validación al arrancar** | Si una versión con `reconsent-required: true` no tiene referencia de aprobación, Backend falla al arrancar, igual que hoy con los documentos sin aprobación |
+| B9 | **Solo con un consentimiento previo válido** (sugerencia 1 de Backend) | `PENDING` solo si la cuenta tiene una fila `CASILLA_REGISTRO` no retirada. Las cuentas con `CASILLA_SIN_VERSION_CONFIRMADA` o `MVP-1.0` reciben `NOT_APPLICABLE`: el reconsentimiento nunca sirve de puerta de inscripción. Qué hacer con ellas lo decide el comité (D6-g) |
+| B10 | **Retirada simultánea** (sugerencia 2) | La retirada se comprueba en `users.withdrawn_at`. La fila de `users` se lee `FOR UPDATE` en la misma transacción que la aceptación: una aceptación y una retirada simultáneas no pueden confirmarse las dos |
+| B11 | **Versiones saltadas** (sugerencia 3) | Si se pasa de la v1 a la v3, `PENDING` se refiere siempre a la vigente. `requiredSince` es el `effective-from` de la vigente marcada, y `deadline` es `requiredSince` más `reconsent-grace-days` |
+| B12 | **Idempotencia bajo concurrencia** | El índice parcial `ux_uc_vigente` la garantiza en la base de datos. Si se viola, se devuelve la fila existente con la misma respuesta, no un 409 del manejador genérico |
+| B13 | **Análisis** (sugerencia 4; no afecta a Mobile) | La exportación y la analítica marcan `primary_analysis_eligible=false` en las semanas que empiezan después de `requiredSince`, hasta la aceptación. La semana de la aceptación cuenta como incompleta. Las columnas van al final y no requieren migración. Solo se aplica a versiones con `reconsent-required=true` |
 
 ### 5.3 Comportamiento propuesto en Mobile (cuando B1–B6 existan)
 
@@ -163,6 +168,9 @@ También siguen pasando las pruebas existentes de `consents_test.dart`, `account
 | R-18 | Backend | Elegibilidad: v1 válida antes del plazo; después, `PARTICIPACION_NO_VIGENTE` con el motivo `RECONSENTIMIENTO_PENDIENTE`; la v2 aceptada lo restablece |
 | R-19 | Backend | `reconsent-required: true` sin referencia de aprobación → falla al arrancar |
 | R-20 | Backend | `NOT_REQUIRED` (cambio editorial): sigue valiendo la v1 y no hay ningún bloqueo |
+| R-21 | Backend | Dos `POST` simultáneos de la v2 → una sola fila, y las dos respuestas son correctas |
+| R-22 | Backend | Retirada y aceptación simultáneas → nunca quedan confirmadas las dos. La cuenta acaba retirada o con la v2 aceptada, nunca retirada con una aceptación posterior |
+| R-23 | Backend | Cuenta con `CASILLA_SIN_VERSION_CONFIRMADA` o `MVP-1.0` → `NOT_APPLICABLE`, y `POST` → `REINCORPORACION_NO_PERMITIDA` |
 
 ## 7. Decisiones del equipo del estudio o del comité (no las toma Mobile ni Backend)
 
@@ -174,6 +182,7 @@ También siguen pasando las pruebas existentes de `consents_test.dart`, `account
 | D6-d | Si los datos recogidos entre la vigencia de la v2 y la aceptación se pueden analizar | Análisis. `granted_at` lo permite filtrar |
 | D6-e | Si se avisa por correo o por notificación push | Mobile no envía notificaciones reales sin autorización |
 | D6-f | Texto exacto de la casilla y del aviso | Revisión académica, como el resto de textos del estudio |
+| D6-g | Qué hacer con las cuentas sin consentimiento previo válido (`CASILLA_SIN_VERSION_CONFIRMADA`, `MVP-1.0`) | B9 |
 
 ## 8. Lo que no cambia
 
@@ -182,8 +191,42 @@ También siguen pasando las pruebas existentes de `consents_test.dart`, `account
 - No se pide nada a las cuentas retiradas ni se reincorpora a nadie.
 - La retirada y la eliminación siguen accesibles, y ahora también desde `/consentimientos`.
 
-## 9. Coordinación con Backend
+## 9. Coordinación con Backend y con la Landing
 
-- El 16/12/2026 se envió este borrador (§5) a la sesión de Backend, para revisarlo. No se pidió ni se autorizó ninguna implementación.
-- La respuesta se incorporará aquí.
-- Hasta que el equipo apruebe el contrato y las decisiones D6-a a D6-f, Mobile mantiene el comportamiento de §2.2, con la corrección de §4.
+### 9.1 Revisión de Backend (17/12/2026; solo información, no implementado)
+
+Backend confirmó la lectura de §2.1 con una prueba de integración temporal: documentos sintéticos CI1 → CI2 y un reloj de prueba.
+- `aceptar(STUDY_PARTICIPATION)` responde 422.
+- `consentimientoValido` no comprueba la versión.
+- `users.consent_version` solo se escribe en el alta.
+- No hay forma de reactivar una cuenta retirada.
+- La exportación y la analítica no tienen en cuenta la versión del consentimiento.
+
+Conclusiones de la revisión:
+- **Compatibilidad:** B1–B8 son compatibles con V63 y con la Opción A, sin migración:
+  - `affirmative_action` no tiene `CHECK` y admite `BOTON_RECONSENTIR`.
+  - `validar()` ya hace fallar el arranque con un documento sin aprobación.
+  - El motivo en `details[1]` es compatible con las versiones anteriores.
+- **Nombres:** Backend adopta:
+  - el objeto `studyReconsent` en lugar de sus dos campos booleanos;
+  - `REINCORPORACION_NO_PERMITIDA` (422) en lugar del 409 que había propuesto;
+  - reutilizar `POST /users/me/consents`, que ya tiene el límite por IP y el historial.
+- **Sugerencias:** se incorporaron como B9–B13, R-21–R-23 y D6-g.
+- **Autorización:** implementarlo en Backend requiere una orden expresa del responsable del proyecto.
+
+### 9.2 Propuesta de la Landing
+
+La sesión de la Landing propuso, condicionado a que Backend acepte el cambio:
+- (a) incluir el estudio en `pendingDocuments` comparando la versión aceptada con `currentVersions`;
+- (b) mostrar el estudio en `ConsentPage` con una casilla propia y la alternativa «No acepto: retirarme del estudio»;
+- (c) pruebas de widget y de integración.
+
+Postura de Mobile:
+- **(b) se acepta.** La retirada usa el flujo existente y queda separada de la eliminación de la cuenta.
+- **(a) no se acepta.** Mobile no deduce el reconsentimiento comparando versiones: un cambio editorial o una cuenta retirada no deben provocar la petición. Se usa `studyReconsent.status` (B2), que decide Backend con la marca del equipo.
+- **Pantalla:** se recomienda una pantalla propia y no la de condiciones y privacidad. Así cada decisión es independiente y se envía por separado.
+- **(c) se acepta**, como R-09 a R-15.
+
+### 9.3 Estado
+
+Hasta que el responsable del proyecto autorice el contrato y el equipo tome las decisiones D6-a a D6-g, Mobile mantiene el comportamiento de §2.2, con la corrección de §4.
