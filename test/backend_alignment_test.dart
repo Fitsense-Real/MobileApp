@@ -142,7 +142,10 @@ void main() {
       expect(apiError(httpError(401, null)), contains('Vuelve a iniciar sesión'));
       expect(apiError(httpError(403, null)), contains('No tienes acceso'));
       expect(apiError(httpError(503, null)), contains('503'));
-      expect(apiError(DioException(requestOptions: RequestOptions(path: '/x'), type: DioExceptionType.connectionError)), contains('No se pudo conectar'));
+      // Without any answer the message depends on the build (port hint only in a
+      // generation debug build; see password_rules_test): the same text as
+      // connectionErrorMessage() for this build, whatever KORA_ENV it was given.
+      expect(apiError(DioException(requestOptions: RequestOptions(path: '/x'), type: DioExceptionType.connectionError)), connectionErrorMessage());
     });
     test('an existing plan is reported as 422 (DomainRuleViolation) and reconciled', () {
       expect(isPlanConflict(httpError(422, null)), isTrue);

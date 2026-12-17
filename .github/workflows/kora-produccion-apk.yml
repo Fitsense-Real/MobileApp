@@ -125,6 +125,9 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+          # The definitive build is preceded by the whole suite compiled with its own parameters
+          # (KORA_PLAY_PARAMETERS_CHECK turns on the release-parameter tests, as verificar_parametros_play.sh does).
+          flutter test $DEFINES --dart-define=KORA_PLAY_PARAMETERS_CHECK=true
 
       - name: Parametros de produccion (KORA_ENV=production, solo api.koralabs.fit)
         run: tool/release/verificar_parametros_play.sh
