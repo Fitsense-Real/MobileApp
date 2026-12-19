@@ -10,6 +10,7 @@ import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/account/presentation/account_deletion_page.dart';
 import '../../features/account/presentation/participation_privacy_page.dart';
 import '../../features/consents/presentation/consent_page.dart';
+import '../../features/consents/presentation/study_reconsent_page.dart';
 import 'app_routes.dart';
 import 'route_names.dart';
 import '../../features/onboarding/presentation/onboarding_page.dart';
@@ -34,6 +35,7 @@ class AppRouter {
       GoRoute(path: AppRoutes.deleteAccount, builder: (_, __) => const AccountDeletionPage()),
       GoRoute(path: AppRoutes.participationPrivacy, builder: (_, __) => const ParticipationPrivacyPage()),
       GoRoute(path: AppRoutes.consents, builder: (_, __) => const ConsentPage()),
+      GoRoute(path: AppRoutes.studyReconsent, builder: (_, __) => const StudyReconsentPage()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingPage()),
       GoRoute(
         path: welcomeTourRoute,

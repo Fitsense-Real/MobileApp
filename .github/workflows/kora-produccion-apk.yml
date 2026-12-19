@@ -70,12 +70,21 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      # The texts agreed with the study team (docs/distribucion/CONFIGURACION_ADMINISTRADOR.md §2.5), only to
+      # prove that they reach the compiled code intact. This APK is never kept nor distributed, and building
+      # it is not an academic approval: the distributed build takes them from the kora-produccion-firma variables.
       - name: Compilacion de comprobacion (KORA_ENV=production, clave de depuracion)
+        env:
+          STUDY_CONTACT: support@koralabs.fit
+          PAIN_SAFETY_MESSAGE: Si sientes dolor durante un ejercicio, detén la actividad. Si el dolor persiste, consulta con un profesional de la salud. Si es intenso, busca atención médica urgente. Kora no sustituye la evaluación médica.
         run: |
           flutter pub get
           rm -f android/key.properties
-          flutter build apk --release $DEFINES --build-number=${{ github.run_number }}
-      - name: Verificacion del APK (paquete, nombre, version, firma y URL)
+          flutter build apk --release $DEFINES "--dart-define=STUDY_CONTACT=$STUDY_CONTACT" "--dart-define=PAIN_SAFETY_MESSAGE=$PAIN_SAFETY_MESSAGE" --build-number=${{ github.run_number }}
+      - name: Verificacion del APK (paquete, nombre, version, firma, URL, textos y secretos)
+        env:
+          KORA_ESPERA_CONTACTO: support@koralabs.fit
+          KORA_ESPERA_MENSAJE_DOLOR: Si sientes dolor durante un ejercicio, detén la actividad. Si el dolor persiste, consulta con un profesional de la salud. Si es intenso, busca atención médica urgente. Kora no sustituye la evaluación médica.
         run: tool/release/verificar_apk_produccion.sh build/app/outputs/flutter-apk/app-release.apk ${{ github.run_number }}
 
   build:
@@ -165,6 +174,9 @@ jobs:
           # Solo muestra medios alojados en estos hosts, y solo si consta la licencia que los cubre.
           MEDIA_HOSTS: ${{ vars.KORA_EXERCISE_MEDIA_HOSTS }}
           MEDIA_LICENSE: ${{ vars.KORA_EXERCISE_MEDIA_LICENSE_REF }}
+          # D6: off unless the owner sets it to exactly «true» after the study approves a new
+          # version of the informed consent. Even on, the screen only appears with PENDING.
+          RECONSENT: ${{ vars.KORA_STUDY_RECONSENT_ENABLED }}
         run: |
           estudio=()
           if [ -n "$STUDY_CONTACT" ]; then estudio+=("--dart-define=STUDY_CONTACT=$STUDY_CONTACT"); else echo "::warning::Sin KORA_STUDY_CONTACT: la app pedirá escribir al equipo que invitó a la persona, sin dirección."; fi
@@ -176,6 +188,7 @@ jobs:
           else
             echo "::notice::M-06: sin medios de ejercicios (no hay licencia documentada); la app muestra solo texto e instrucciones."
           fi
+          if [ "$RECONSENT" = "true" ]; then estudio+=("--dart-define=STUDY_RECONSENT_ENABLED=true"); else echo "::notice::D6: reconsentimiento desactivado en esta versión."; fi
           flutter build apk --release $DEFINES "${estudio[@]}" \
             ${{ inputs.recuperacion_contrasena && '--dart-define=PASSWORD_RECOVERY_ENABLED=true' || '' }} \
             --build-number=${{ github.run_number }}
@@ -184,6 +197,7 @@ jobs:
             echo "- Recuperación de contraseña: ${{ inputs.recuperacion_contrasena && 'activada' || 'desactivada' }}"
             echo "- Contacto del estudio: $([ -n "$STUDY_CONTACT" ] && echo configurado || echo 'sin configurar')"
             echo "- Mensaje de seguridad ante el dolor: $([ -n "$PAIN_SAFETY_MESSAGE" ] && echo configurado || echo 'sin configurar')"
+            echo "- Reconsentimiento D6: $([ "$RECONSENT" = "true" ] && echo activado || echo desactivado)"
             echo "- Medios de ejercicios (M-06): $([ -n "$MEDIA_HOSTS" ] && echo "hosts autorizados ($MEDIA_HOSTS) · licencia: $MEDIA_LICENSE" || echo 'desactivados (sin licencia documentada)')"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -191,10 +205,13 @@ jobs:
         if: always()
         run: rm -f android/key.properties "$RUNNER_TEMP/kora-release.jks"
 
-      - name: Verificacion del APK (paquete, nombre, version, firma permanente y URL)
+      - name: Verificacion del APK (paquete, nombre, version, firma permanente, URL, textos y secretos)
         id: apk
         env:
           HUELLA: ${{ vars.KORA_RELEASE_CERT_SHA256 }}
+          # Configured texts must be in the compiled code exactly as configured.
+          KORA_ESPERA_CONTACTO: ${{ vars.KORA_STUDY_CONTACT }}
+          KORA_ESPERA_MENSAJE_DOLOR: ${{ vars.KORA_PAIN_SAFETY_MESSAGE }}
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           tool/release/verificar_apk_produccion.sh "$apk" ${{ github.run_number }} "$HUELLA"

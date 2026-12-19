@@ -26,5 +26,9 @@ class AppRoutes {
   /// Acceptance of newly published terms / privacy policy (backend V63).
   static const consents = "/consentimientos";
 
+  /// D6: a new version of the informed consent of the study, only when the
+  /// backend computes `PENDING` and the build has STUDY_RECONSENT_ENABLED.
+  static const studyReconsent = "/consentimiento-del-estudio";
+
   static const workout = "/workout";
 }

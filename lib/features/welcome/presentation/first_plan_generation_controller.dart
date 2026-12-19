@@ -21,7 +21,7 @@ enum CheckProblem {
 
 /// State of the first-plan generation as the app knows it.
 class FirstPlanGenerationState {
-  const FirstPlanGenerationState({this.operation, this.problem = CheckProblem.none, this.error, this.errorStatus, this.errorCode});
+  const FirstPlanGenerationState({this.operation, this.problem = CheckProblem.none, this.error, this.errorStatus, this.errorCode, this.errorReason});
 
   /// Last state reported by the backend; null until the first answer.
   final GenerationOperation? operation;
@@ -40,21 +40,30 @@ class FirstPlanGenerationState {
   final int? errorStatus;
   final String? errorCode;
 
+  /// `details[1]` of [error], when the backend gives one (D6:
+  /// `RECONSENTIMIENTO_PENDIENTE` after an approved grace period ended).
+  final String? errorReason;
+
   /// The backend says this account cannot receive plans now.
   bool get participationEnded => errorCode == 'PARTICIPACION_NO_VIGENTE';
+
+  /// D6: the reason is a new version of the informed consent not accepted
+  /// in time. The participation is not over: accepting it restores the plans.
+  bool get reconsentPending => participationEnded && errorReason == 'RECONSENTIMIENTO_PENDIENTE';
 
   /// A conflict with the plan of the account (HTTP 409).
   bool get planConflict => errorStatus == 409;
 
   bool get isWaiting => error == null && (operation == null || !operation!.isTerminal);
 
-  FirstPlanGenerationState copyWith({GenerationOperation? operation, CheckProblem? problem, String? error, int? errorStatus, String? errorCode, bool clearError = false}) =>
+  FirstPlanGenerationState copyWith({GenerationOperation? operation, CheckProblem? problem, String? error, int? errorStatus, String? errorCode, String? errorReason, bool clearError = false}) =>
       FirstPlanGenerationState(
         operation: operation ?? this.operation,
         problem: problem ?? this.problem,
         error: clearError ? null : error ?? this.error,
         errorStatus: clearError ? null : errorStatus ?? this.errorStatus,
         errorCode: clearError ? null : errorCode ?? this.errorCode,
+        errorReason: clearError ? null : errorReason ?? this.errorReason,
       );
 }
 
@@ -194,7 +203,7 @@ class FirstPlanGenerationController extends Notifier<FirstPlanGenerationState> {
       _schedule();
       return;
     }
-    state = state.copyWith(error: apiError(e), errorStatus: status, errorCode: apiErrorCode(e), problem: CheckProblem.none);
+    state = state.copyWith(error: apiError(e), errorStatus: status, errorCode: apiErrorCode(e), errorReason: apiErrorReason(e), problem: CheckProblem.none);
   }
 }
 

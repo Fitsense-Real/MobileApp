@@ -5,6 +5,7 @@ import '../../../app/router/app_routes.dart';
 import '../../../core/api/api_error.dart';
 import '../../../shared/widgets/kora_ui.dart';
 import '../../consents/data/consents_repository.dart';
+import '../../consents/presentation/study_reconsent_page.dart';
 import '../../onboarding/data/profile_repository.dart';
 import '../../authentication/presentation/providers/auth_provider.dart';
 import '../../welcome/data/welcome_store.dart';
@@ -39,7 +40,8 @@ class _AccountSetupPageState extends ConsumerState<AccountSetupPage> {
     if (!mounted) return;
     setState(() { error = null; blocked = null; });
     try {
-      // Newly published terms / privacy policy (V63) are accepted first. While no
+      // Newly published terms / privacy policy (V63) are accepted first, then a
+      // D6 re-consent if the backend asks for one. While no
       // document is approved there is nothing pending; an older backend without
       // the endpoint, or a failed check, never blocks the account.
       try {
@@ -47,6 +49,15 @@ class _AccountSetupPageState extends ConsumerState<AccountSetupPage> {
         if (!mounted) return;
         if (consents.pendingDocuments.isNotEmpty) {
           context.go(AppRoutes.consents);
+          return;
+        }
+        // D6: a new version of the informed consent, on its own screen and
+        // after the terms/privacy (two decisions, two requests). Only when the
+        // backend computes PENDING and the build has the feature on.
+        if (shouldAskReconsent(consents,
+            withdrawn: ref.read(authViewModelProvider).user?.withdrawnAt != null,
+            postponed: ref.read(reconsentPostponedProvider))) {
+          context.go(AppRoutes.studyReconsent);
           return;
         }
       } catch (_) {}

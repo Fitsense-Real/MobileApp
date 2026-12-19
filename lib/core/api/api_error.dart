@@ -109,6 +109,19 @@ String? apiErrorCode(Object? error) {
   return null;
 }
 
+/// The reason the backend may add in `details[1]` after the code of
+/// `details[0]` (D6: `PARTICIPACION_NO_VIGENTE` + `RECONSENTIMIENTO_PENDIENTE`),
+/// or null. Older backends never send one.
+String? apiErrorReason(Object? error) {
+  final cause = error is ApiException ? error.cause : error;
+  if (cause is! DioException) return null;
+  final data = cause.response?.data;
+  final details = data is Map ? data['details'] : null;
+  if (details is! List || details.length < 2) return null;
+  final reason = '${details[1]}'.trim();
+  return _machineCode.hasMatch(reason) ? reason : null;
+}
+
 /// Seconds the backend asks to wait after a 429 (`Retry-After`), or null.
 int? retryAfterSeconds(Object error) {
   if (error is! DioException) return null;

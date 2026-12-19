@@ -44,6 +44,7 @@ tokens, el JWT, el FID completo ni nada del keystore.
 |---|---|---|
 | B1 | Con N instalada (y con sesión iniciada si P5 está en «sí»), `adb install -r kora-1.0.0-N1.apk` | `Success`. `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = firma distinta: **parar y no distribuir** |
 | B2 | Abrir | `versionCode=N+1`; sesión conservada; recordatorios conservados |
+| B2b | Con N instalada desde Firebase App Distribution, instalar N+1 desde la app de App Distribution (no por `adb`) | Se actualiza sin desinstalar; sesión y recordatorios conservados |
 | B3 | Intentar instalar N sobre N+1: `adb install -r kora-1.0.0-N.apk` | Rechazado por versión inferior (`INSTALL_FAILED_VERSION_DOWNGRADE`) |
 
 ## C. Permisos
@@ -95,6 +96,20 @@ tarjeta de seguridad: anotarlo como ✗ de configuración, no de la app.
 | G4 | Registrar una sesión completa y otra con dolor | Se guardan; el ejercicio con dolor no vuelve en las semanas siguientes |
 | G5 | Cerrar sesión e iniciar de nuevo | Datos intactos |
 
+## G2. Consentimiento del estudio: nueva versión (D6, solo si se autorizó su activación)
+
+Requiere `KORA_STUDY_RECONSENT_ENABLED=true` en la versión instalada y que Backend haya activado el reconsentimiento
+y publicado una versión nueva en Railway. Si no, comprobar solo GR0.
+
+| # | Paso | Esperado |
+|---|---|---|
+| GR0 | Versión sin el interruptor (por defecto) | Ninguna pantalla de nueva versión; todo igual que antes |
+| GR1 | Cuenta sintética que aceptó la versión anterior, abrir la app | Tras condiciones y privacidad, «Nueva versión del consentimiento informado»; casilla **sin marcar** y deshabilitada hasta abrir el documento |
+| GR2 | Leer, marcar y «Aceptar y continuar» (tocar dos veces) | Un solo registro en el Backend; la app continúa |
+| GR3 | Otra cuenta sintética: «Retirarme del estudio» → confirmar | Retirada registrada; la cuenta **no** se elimina; no vuelve a pedirse |
+| GR4 | «Ahora no» / «Cerrar sesión» / «Participación y privacidad» | Disponibles; ninguno acepta por la persona |
+| GR5 | Modo avión al aceptar | Mensaje de sin conexión; reintento posible |
+
 ## H. Notificaciones
 
 **Recordatorios locales** (sin Backend):
@@ -121,6 +136,14 @@ validación real de Resend. Con P8 en «sí», compilar con «recuperacion_contr
 `AUDITORIA_PRODUCCION.md` §4 (un solo correo, código caducado y usado, cambio, JWT anterior en 401, respuesta
 neutra). Sin P8: «¿Olvidaste la clave?» debe abrir el aviso «La recuperación de contraseña todavía no está disponible…» y **no** enviar ninguna petición.
 
+## I2. Eliminación de la cuenta
+
+| # | Paso | Esperado |
+|---|---|---|
+| L1 | Perfil → «Participación y privacidad» → eliminar la cuenta sintética, confirmando con la contraseña | Sesión cerrada; vuelve al acceso; recordatorios cancelados y datos locales de la cuenta borrados |
+| L2 | Intentar iniciar sesión con la cuenta eliminada | Rechazado con mensaje genérico |
+| L3 | Provocar un evento para esa cuenta (si el Backend de pruebas lo permite) | No llega ningún push |
+
 ## J. Accesibilidad
 
 | # | Paso | Esperado |
@@ -131,7 +154,7 @@ neutra). Sin P8: «¿Olvidaste la clave?» debe abrir el aviso «La recuperació
 
 ## K. Limpieza
 
-1. Eliminar la cuenta sintética desde la app (o pedirlo al Backend si F4 sigue en ✗).
+1. Eliminar la cuenta sintética desde la app (bloque I2; o pedirlo al Backend si falla).
 2. Desinstalar Kora del teléfono.
 3. Borrar los APK descargados; dejar solo los `.sha256` y las evidencias.
 

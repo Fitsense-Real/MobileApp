@@ -227,6 +227,49 @@ Postura de Mobile:
 - **Pantalla:** se recomienda una pantalla propia y no la de condiciones y privacidad. Así cada decisión es independiente y se envía por separado.
 - **(c) se acepta**, como R-09 a R-15.
 
-### 9.3 Estado
+### 9.3 Estado (actualizado el 19/12/2026)
 
-Hasta que el responsable del proyecto autorice el contrato y el equipo tome las decisiones D6-a a D6-g, Mobile mantiene el comportamiento de §2.2, con la corrección de §4.
+Backend implementó el contrato en `generation` (#126, 9bbc1454), **desactivado por defecto**. Mobile lo integra
+(§10) **detrás de un interruptor apagado** (`STUDY_RECONSENT_ENABLED=false`): mientras no se autorice la
+activación, la app se comporta como en §2.2 con la corrección de §4. Las decisiones D6-a a D6-g siguen
+siendo del equipo del estudio.
+
+## 10. Integración en Mobile del contrato de Backend #126
+
+### 10.1 Contrato implementado por Backend (leído en `generation` 9bbc1454)
+
+- `GET /users/me/consents` añade `studyReconsent`: `status` (`NOT_APPLICABLE` | `NOT_REQUIRED` | `PENDING`),
+  `acceptedVersion`, `currentVersion`, `requiredSince` (fecha ISO) y `deadline` (fecha ISO o `null`).
+- `POST /users/me/consents` con `{documentType: STUDY_PARTICIPATION, documentVersion}` solo con `PENDING`;
+  guarda `BOTON_RECONSENTIR`, es idempotente (201 también la segunda vez) y tiene límite por IP.
+- 422 con motivo en `details[1]`: `REINCORPORACION_NO_PERMITIDA`, `RECONSENTIMIENTO_NO_REQUERIDO`,
+  `VERSION_NO_VIGENTE`, `DOCUMENTO_NO_PUBLICADO`; la generación responde con `RECONSENTIMIENTO_PENDIENTE` (B6).
+- T-1: sin días de gracia configurados, el plazo no vence. T-2: versiones saltadas se resuelven con la vigente.
+
+No se encontró ninguna discrepancia que obligue a cambiar el contrato.
+
+### 10.2 Comportamiento en Mobile
+
+| Aspecto | Implementación |
+|---|---|
+| Interruptor | `StudyConfig.reconsentEnabled` = `--dart-define=STUDY_RECONSENT_ENABLED` (por defecto `false`). El flujo de producción solo lo enciende si la variable `KORA_STUDY_RECONSENT_ENABLED` del entorno vale `true` |
+| Quién decide | Solo `studyReconsent.status == PENDING` (con `currentVersion`). Mobile **no** compara versiones |
+| Compatibilidad | Sin el campo (Backend anterior, p. ej. Render `develop` sin #126) o con un estado desconocido: equivale a `NOT_APPLICABLE`; nada cambia |
+| Pantalla | Propia, `/consentimiento-del-estudio`, después de condiciones y privacidad (R-15). Se llega desde la configuración de la cuenta, el resumen de consentimientos del inicio y el aviso de la generación |
+| Aceptación | Casilla sin marcar, habilitada solo tras abrir el documento; un solo envío aunque se toque dos veces |
+| Alternativas | «Retirarme del estudio» (con confirmación; flujo existente, separado de la eliminación de la cuenta), «Ahora no» (solo en memoria), «Participación y privacidad» y «Cerrar sesión» |
+| Errores | `RECONSENTIMIENTO_NO_REQUERIDO` → continúa; `VERSION_NO_VIGENTE` → recarga la versión; `REINCORPORACION_NO_PERMITIDA` → explica que no se reanuda desde la app; 429 y sin conexión → mensaje y reintento |
+| Retirados | Nunca se les pide ni se les reactiva (R-12) |
+| Plazo | Se muestra la fecha límite; vencido, la persona puede seguir consultando su cuenta |
+
+### 10.3 Pruebas
+
+`test/d6_reconsent_contract_test.dart` (22 pruebas): C-01 a C-05 (contrato y compatibilidad), R-09 a R-15 y
+los errores de §10.2. `test/d6_reconsentimiento_test.dart` (R-01 a R-08) sigue en verde.
+
+### 10.4 Activación (no la hace Mobile)
+
+1. Autorización del responsable del proyecto y decisiones D6-a a D6-g.
+2. Backend activa la propiedad en Railway y publica la nueva versión del documento.
+3. Administrador: `KORA_STUDY_RECONSENT_ENABLED=true` en `kora-produccion-firma` y nueva versión de la app.
+

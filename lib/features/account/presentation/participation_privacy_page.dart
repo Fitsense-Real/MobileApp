@@ -11,6 +11,7 @@ import '../../consents/domain/legal_documents.dart';
 import '../../consents/presentation/document_reader_page.dart';
 import '../../dashboard/presentation/pages/dashboard_page.dart' show TabHeading;
 import 'study_withdrawal_controller.dart';
+import 'withdrawal_dialog.dart';
 
 /// Perfil → «Participación y privacidad»: the person's two independent
 /// decisions, side by side and never mixed up.
@@ -37,24 +38,7 @@ class _ParticipationPrivacyPageState extends ConsumerState<ParticipationPrivacyP
   }
 
   Future<void> _confirmWithdrawal() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('¿Retirarte del estudio?'),
-        content: const SingleChildScrollView(
-          child: Text(
-            'Dejarás de participar en el estudio: Kora no te preparará planes nuevos ni adaptaciones. '
-            'Tu cuenta sigue activa y tus datos no se borran. Puedes seguir usando el plan que ya tienes para tu uso personal; '
-            'lo que registres después no cuenta como participación en la investigación.',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sí, retirarme')),
-        ],
-      ),
-    );
-    if (ok == true) await ref.read(studyWithdrawalProvider.notifier).withdraw();
+    if (await confirmStudyWithdrawal(context)) await ref.read(studyWithdrawalProvider.notifier).withdraw();
   }
 
   @override

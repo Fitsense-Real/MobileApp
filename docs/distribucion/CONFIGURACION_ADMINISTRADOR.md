@@ -99,7 +99,7 @@ gh variable set KORA_PAIN_SAFETY_MESSAGE --env kora-produccion-firma --repo Fits
 gh variable list --env kora-produccion-firma --repo Fitsense-Real/MobileApp
 ```
 
-   Después, la primera ejecución en `main` sin subir a Firebase debe mostrar en su resumen «Contacto del estudio: configurado» y «Mensaje de seguridad ante el dolor: configurado», y la prueba en teléfono (`PROTOCOLO_ANDROID_FISICO.md`, bloque E) debe ver ambos textos.
+   Después, la primera ejecución en `main` sin subir a Firebase debe mostrar en su resumen «Contacto del estudio: configurado» y «Mensaje de seguridad ante el dolor: configurado»; el verificador del APK comprueba además que ambos textos están **tal cual** en el código compilado («Contacto del estudio: presente en el código»), y la prueba en teléfono (`PROTOCOLO_ANDROID_FISICO.md`, bloque E) debe ver ambos textos.
 
    Cambiar un texto después es otra decisión del equipo: se cambia la variable, se compila una versión nueva y se distribuye como actualización; las versiones ya instaladas siguen con el texto anterior.
 
@@ -108,6 +108,8 @@ gh variable list --env kora-produccion-firma --repo Fitsense-Real/MobileApp
    - `KORA_EXERCISE_MEDIA_LICENSE_REF`: qué licencia es, de qué fecha y dónde está archivada. **Obligatoria** si hay hosts; sin ella, la compilación falla.
 
    Sin ninguna de las dos, la app muestra solo texto e instrucciones. Ver `docs/estudio/M06_LICENCIA_GIF.md`.
+
+7. **Reconsentimiento D6** (`docs/estudio/D6_RECONSENTIMIENTO.md` §10). Variable `KORA_STUDY_RECONSENT_ENABLED`: **no se crea** hasta que se autorice la activación y Backend la active en Railway. Sin ella (o con cualquier valor distinto de `true`) la app no pide la nueva versión del consentimiento. El resumen de cada ejecución indica «Reconsentimiento D6: activado/desactivado».
 
 **Con GitHub CLI**, para cargar los secretos sin que pasen por la pantalla ni por el historial. `gh secret set` lee el valor de la entrada estándar o lo pide oculto:
 
