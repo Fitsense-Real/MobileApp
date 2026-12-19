@@ -15,9 +15,10 @@ la #13 en Android (Samsung SM-A145M o emulador; `PRUEBA_ACTUALIZACION_SAMSUNG.md
 
 | Documento | Para qué |
 |---|---|
+| `CIERRE_TECNICO_MOBILE.md` | **Vigente (19/12/2026).** Estado de cierre por área (D6, textos, Resend, FCM, medios, distribución), comprobaciones del APK, separación de entornos y pasos del propietario en orden |
 | `APP_DISTRIBUTION_PRODUCCION.md` | **Vigente.** Firebase App Distribution solo desde `main`: flujo de GitHub Actions, clave permanente, secretos, aprobación manual, versiones y requisitos de la primera distribución. `develop` no se distribuye |
 | `CONFIGURACION_ADMINISTRADOR.md` | Pasos del administrador: decidir la clave permanente, crear los entornos `kora-produccion-firma` y `firebase-produccion`, cargar secretos, grupo de evaluadores y Workload Identity Federation, y comprobar sin distribuir |
-| `PROTOCOLO_ANDROID_FISICO.md` | Pruebas en teléfono del APK release: condiciones y autorizaciones previas, instalación, N → N+1, permisos, textos del estudio, documentos, cuenta sintética, notificaciones, recuperación (solo con Resend validado), accesibilidad y criterio para distribuir |
+| `PROTOCOLO_ANDROID_FISICO.md` | Pruebas en teléfono del APK release: condiciones y autorizaciones previas, instalación, N → N+1 (también desde App Distribution), permisos, textos del estudio, documentos, cuenta sintética, nueva versión del consentimiento (D6), notificaciones, recuperación, eliminación de la cuenta (solo con Resend validado), accesibilidad y criterio para distribuir |
 | `../estudio/M06_LICENCIA_GIF.md` | Diagnóstico de la licencia de los GIF de ejercicios (M-06) y opciones |
 | `../estudio/RESTRICCIONES_DE_SALUD.md` | Cómo se tratan `goal_text` y `health_notes`, restricciones de salud que solo existen en texto libre y propuesta |
 | `AUDITORIA_PRODUCCION.md` | Auditoría previa a `main` (15/12/2026): configuración, Railway, documentos legales, recuperación, FCM, recordatorios, funcionalidades, workflow y bloqueos, con la evidencia de cada punto y las pruebas reales preparadas |

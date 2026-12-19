@@ -71,6 +71,10 @@ jobs:
           "$aapt2" dump badging build/app/outputs/flutter-apk/app-debug.apk | tee badging.txt | grep -E "^package:|application-label:"
           grep -q "package: name='pe.fit.kora.staging'" badging.txt
           grep -q "application-label:'Kora Staging'" badging.txt
+          # Separate from production: no Firebase configuration (pe.fit.kora.staging is not
+          # registered in Firebase, so it cannot receive push nor be distributed by mistake).
+          if "$aapt2" dump resources build/app/outputs/flutter-apk/app-debug.apk | grep -q "string/google_app_id"; then echo "La version de staging lleva configuracion de Firebase"; exit 1; fi
+          echo "Staging sin configuracion de Firebase."
 
       # The release guard (android/app/build.gradle.kts) refuses, before compiling:
       # staging pointing at another backend or at production, production pointing

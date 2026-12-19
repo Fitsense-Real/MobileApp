@@ -17,10 +17,10 @@ import 'support/welcome_fakes.dart';
 
 /// D6-RECONSENTIMIENTO (docs/estudio/D6_RECONSENTIMIENTO.md, §6).
 ///
-/// These tests pin what must stay true while the contract for a new version of
-/// the study's informed consent is agreed with Backend. They use only the
-/// current contract (`GET/POST /users/me/consents`, Backend develop 36a34d2):
-/// nothing here assumes a field or endpoint that does not exist yet.
+/// These tests pin what stays true for the screen of terms and privacy
+/// (`/consentimientos`) whatever happens with the study consent: it never asks
+/// for nor sends STUDY_PARTICIPATION. The D6 re-consent of Backend #126 has its
+/// own screen and its own tests (test/d6_reconsent_contract_test.dart).
 ///
 /// All versions are synthetic (`prueba-…`); none is an approved document.
 Map<String, dynamic> _row(String type, String version, {String action = 'CASILLA_REGISTRO', String? withdrawnAt}) =>
@@ -70,7 +70,7 @@ void main() {
       expect(status.currentVersions[ConsentType.studyParticipation], 'prueba-estudio-2');
       expect(status.acceptedVersion(ConsentType.studyParticipation), 'prueba-estudio-1', reason: 'the history keeps what was accepted');
       expect(status.pendingDocuments, isEmpty,
-          reason: 'POST /users/me/consents rejects STUDY_PARTICIPATION: the app cannot record a new acceptance and does not pretend to');
+          reason: 'pendingDocuments covers terms and privacy only; the re-consent is decided by the backend (studyReconsent), never inferred');
     });
 
     test('R-02 a withdrawn participant is never asked to accept the study again', () {

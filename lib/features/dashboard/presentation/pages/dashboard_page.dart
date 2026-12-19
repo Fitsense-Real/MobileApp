@@ -1390,11 +1390,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final status = ref.watch(consentStatusProvider).asData?.value;
     if (status == null) return const SizedBox.shrink();
     final published = ref.watch(publishedDocumentsProvider).asData?.value ?? const PublishedDocuments();
+    final user = ref.watch(authViewModelProvider).user;
     Widget row(ConsentType type) {
       final record = status.accepted(type);
       final current = status.currentVersions[type];
       final date = record?.grantedAt == null ? '' : ' el ${displayDate(record!.grantedAt!)}';
       final text = switch (type) {
+        ConsentType.studyParticipation when status.studyReconsent?.isPending ?? false =>
+          // D6: computed by the backend, never inferred from the versions.
+          'Consentimiento del estudio: aceptaste la versión ${status.studyReconsent!.acceptedVersion ?? record?.version ?? '—'}; '
+              'hay una versión nueva (${status.studyReconsent!.currentVersion}) pendiente de aceptar.',
         ConsentType.studyParticipation => record == null
             ? 'Consentimiento del estudio: no hay ninguno registrado.'
             : record.withoutApprovedDocument
@@ -1409,8 +1414,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     : '${type.label}: aceptada$date (versión ${record.version}).',
       };
       final document = record == null ? null : published.find(type, record.version);
+      final review = type == ConsentType.studyParticipation && StudyConfig.reconsentEnabled && (status.studyReconsent?.isPending ?? false) && user?.withdrawnAt == null;
       return Row(children: [
         Expanded(child: Text(text, style: const TextStyle(color: Kora.muted, height: 1.5))),
+        if (review)
+          TextButton(
+            key: const Key('review-reconsent'),
+            onPressed: () => context.push(AppRoutes.studyReconsent),
+            child: const Text('Revisar'),
+          ),
         if (document != null)
           TextButton(
             onPressed: () => DocumentReaderPage.open(context, document),

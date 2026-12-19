@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../core/config/study_config.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/api/json.dart';
 import '../../../shared/widgets/kora_ui.dart';
@@ -160,6 +161,23 @@ class _FirstPlanResultPageState extends ConsumerState<FirstPlanResultPage> {
 
   _ResultView _view(FirstPlanGenerationState state) {
     final operation = state.operation;
+    if (state.reconsentPending) {
+      // D6: an approved grace period ended without accepting the new version.
+      // The participation is not over; accepting it restores the plans.
+      return _ResultView(
+        mood: MascotMood.error,
+        title: 'Falta aceptar la versión nueva del consentimiento',
+        message: '${state.error!}\n\nEl equipo del estudio publicó una versión nueva del consentimiento informado y el plazo para aceptarla terminó.'
+            '${StudyConfig.reconsentEnabled ? ' Puedes leerla y decidir ahora.' : ' Escribe al equipo del estudio para saber cómo aceptarla.'}',
+        actions: [
+          if (StudyConfig.reconsentEnabled)
+            KoraButton(label: 'Revisar el consentimiento', onPressed: () => context.go(AppRoutes.studyReconsent))
+          else
+            KoraButton(label: 'Continuar', onPressed: () => context.go(AppRoutes.accountSetup)),
+          TextButton(onPressed: _logout, child: const Text('Cerrar sesión')),
+        ],
+      );
+    }
     if (state.participationEnded) {
       return _ResultView(
         mood: MascotMood.error,

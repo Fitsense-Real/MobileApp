@@ -37,7 +37,7 @@ class ConsentRecord {
   final String version;
   final String? grantedAt;
 
-  /// How it was recorded: `CASILLA_REGISTRO`, `BOTON_ACEPTAR`, `CONSTANCIA_DE_LECTURA`,
+  /// How it was recorded: `CASILLA_REGISTRO`, `BOTON_ACEPTAR`, `BOTON_RECONSENTIR` (D6), `CONSTANCIA_DE_LECTURA`,
   /// `CASILLA_SIN_VERSION_CONFIRMADA` or `CASILLA_SIN_DOCUMENTO_APROBADO`.
   final String? affirmativeAction;
   final String? withdrawnAt;
@@ -50,14 +50,76 @@ class ConsentRecord {
   bool get acknowledgement => affirmativeAction == 'CONSTANCIA_DE_LECTURA';
 }
 
+/// D6: what the backend computes about a new version of the informed consent
+/// (`studyReconsent` of `EstadoResource`, Backend #126). The app never infers
+/// it by comparing versions: an editorial change, a withdrawn account or an
+/// account without a valid earlier consent are never asked.
+enum StudyReconsentStatus {
+  /// Not a participant, withdrawn, inactive or without a valid earlier consent.
+  notApplicable,
+
+  /// Up to date, or the current version does not require a new consent.
+  notRequired,
+
+  /// The current version requires a new consent and it has not been given.
+  pending;
+
+  /// An unknown value is treated as «nothing to ask» (never a prompt by mistake).
+  static StudyReconsentStatus of(Object? raw) => switch ('$raw') {
+        'PENDING' => pending,
+        'NOT_REQUIRED' => notRequired,
+        _ => notApplicable,
+      };
+}
+
+class StudyReconsent {
+  const StudyReconsent({required this.status, this.acceptedVersion, this.currentVersion, this.requiredSince, this.deadline});
+  final StudyReconsentStatus status;
+  final String? acceptedVersion;
+  final String? currentVersion;
+
+  /// `effective-from` of the version that requires the new consent.
+  final DateTime? requiredSince;
+
+  /// Last day of the approved grace period (it still counts); null without one.
+  final DateTime? deadline;
+
+  /// Null when the backend does not send the field (before Backend #126).
+  static StudyReconsent? fromJson(Object? json) {
+    if (json is! Map) return null;
+    DateTime? day(Object? v) => v is String && v.trim().isNotEmpty ? DateTime.tryParse(v.trim()) : null;
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    return StudyReconsent(
+      status: StudyReconsentStatus.of(json['status']),
+      acceptedVersion: text(json['acceptedVersion']),
+      currentVersion: text(json['currentVersion']),
+      requiredSince: day(json['requiredSince']),
+      deadline: day(json['deadline']),
+    );
+  }
+
+  /// Something to accept: `PENDING` with a version to accept.
+  bool get isPending => status == StudyReconsentStatus.pending && currentVersion != null;
+
+  /// The approved grace period is over ([today] is after [deadline]).
+  bool expiredOn(DateTime today) {
+    final d = deadline;
+    if (!isPending || d == null) return false;
+    return DateTime(today.year, today.month, today.day).isAfter(DateTime(d.year, d.month, d.day));
+  }
+}
+
 /// `GET /api/v1/users/me/consents` (`EstadoResource`).
 class ConsentStatus {
-  const ConsentStatus({required this.currentVersions, required this.enforcedOnSignup, required this.history});
+  const ConsentStatus({required this.currentVersions, required this.enforcedOnSignup, required this.history, this.studyReconsent});
 
   /// Current approved version of each document; null while there is none.
   final Map<ConsentType, String?> currentVersions;
   final bool enforcedOnSignup;
   final List<ConsentRecord> history;
+
+  /// D6, computed by the backend; null with a backend before #126.
+  final StudyReconsent? studyReconsent;
 
   factory ConsentStatus.fromJson(Json json) {
     final versions = json['currentVersions'] is Map ? Map<String, dynamic>.from(json['currentVersions'] as Map) : const <String, dynamic>{};
@@ -70,6 +132,7 @@ class ConsentStatus {
             ConsentRecord(type: type, version: '${row['documentVersion']}', grantedAt: row['grantedAt'] as String?,
                 affirmativeAction: row['affirmativeAction'] as String?, withdrawnAt: row['withdrawnAt'] as String?),
       ],
+      studyReconsent: StudyReconsent.fromJson(json['studyReconsent']),
     );
   }
 
@@ -95,6 +158,8 @@ class ConsentsRepository {
   Future<ConsentStatus> status() async => ConsentStatus.fromJson(jsonMap((await _dio.get(path)).data));
 
   /// `POST /users/me/consents` `{type, documentVersion}`: only the current version.
+  /// For `STUDY_PARTICIPATION` the backend accepts it only with `PENDING`
+  /// (D6); a repeated request returns the same row (idempotent).
   Future<void> accept(ConsentType type, String version) => _dio.post(path, data: {'type': type.code, 'documentVersion': version});
 }
 
