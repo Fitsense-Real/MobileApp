@@ -1,0 +1,7 @@
+RETIRADA 1. POST /users/me/plan/generation → GenerationStatus.pending (d9935e9d-fb41-4ba9-9371-76f422ce2e9e)
+RETIRADA 2. la operación está en GenerationStatus.processing: la IA simulada todavía no respondió
+RETIRADA 3. POST /users/me/withdraw durante la generación → withdrawnAt=2026-11-28 21:45:03.340532Z
+RETIRADA 4. la operación termina → GenerationStatus.failed NO_GENERABLE «En este momento no es posible preparar tu rutina. Si persiste, contacta al equipo del estudio.» planId=null
+RETIRADA 5. GET /users/me/plan/current → 404
+RETIRADA 6. nueva petición de generación → 422 [PARTICIPACION_NO_VIGENTE]
+00:23 +1: All tests passed!

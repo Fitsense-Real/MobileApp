@@ -1,0 +1,322 @@
+// Integración final (28/11/2026): lo que Mobile hace contra un Backend en ejecución, con los repositorios REALES de la
+// app. Backend LOCAL (base aislada, Neon bloqueado, documentos sintéticos, IA apagada: motor de reglas). Solo cuentas
+// @audit.local. Se omite sin KORA_LIVE_API_BASE_URL. Arnés temporal: no se versiona en test/.
+//
+//   KORA_LIVE_API_BASE_URL=http://localhost:8080/api/v1 KORA_LIVE_PASSWORD=... flutter test test/live/integracion_final_live_test.dart
+//
+// Etapa de adaptación (dos relojes del Backend, libfaketime solo en su proceso): KORA_FINAL_STAGE=prepare|adapt y
+// KORA_FINAL_STATE=<archivo>.
+import 'dart:convert';
+import 'dart:io';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fitsense_mobile/core/api/api_error.dart';
+import 'package:fitsense_mobile/features/authentication/data/datasource/auth_remote_datasource.dart';
+import 'package:fitsense_mobile/features/authentication/data/models/login_request.dart';
+import 'package:fitsense_mobile/features/authentication/data/models/register_request.dart';
+import 'package:fitsense_mobile/features/consents/data/consents_repository.dart';
+import 'package:fitsense_mobile/features/consents/domain/legal_documents.dart';
+import 'package:fitsense_mobile/features/dashboard/data/dashboard_repository.dart';
+import 'package:fitsense_mobile/features/onboarding/data/profile_repository.dart';
+import 'package:fitsense_mobile/features/plans/data/plan_repository.dart';
+import 'package:fitsense_mobile/features/push/data/push_device_repository.dart';
+import 'package:fitsense_mobile/features/welcome/data/plan_generation_repository.dart';
+import 'package:fitsense_mobile/features/welcome/domain/generation_operation.dart';
+import 'package:fitsense_mobile/features/workouts/data/workout_repository.dart';
+import 'package:fitsense_mobile/features/workouts/domain/workout_rules.dart';
+
+final env = Platform.environment;
+final base = env['KORA_LIVE_API_BASE_URL'];
+final stage = env['KORA_FINAL_STAGE'];
+final stamp = DateTime.now().millisecondsSinceEpoch;
+// ignore: avoid_print
+void log(String line) => print('FINAL $line');
+
+Dio api([String? jwt]) => Dio(BaseOptions(baseUrl: base!, contentType: Headers.jsonContentType,
+    headers: {'Accept': 'application/json', 'Authorization': ?(jwt == null ? null : 'Bearer $jwt')}));
+
+const profileBody = {
+  'birthDate': '1990-05-05', 'heightCm': 170, 'currentWeightKg': 70, 'fitnessLevel': 'BEGINNER', 'goalType': 'GENERAL_FITNESS',
+  'goalText': 'Constancia', 'trainingLocation': 'HOME', 'daysPerWeek': 3, 'availableDays': [1, 3, 5], 'sessionMinutes': 45,
+  'equipmentCodes': ['body weight'], 'blockedExerciseIds': <int>[],
+};
+
+/// A participant registered as the app does (the versions it shows), signed in.
+Future<({String email, String jwt, int id})> participant(String tag) async {
+  final docs = await LegalDocumentsRepository(api()).current();
+  final email = 'audit-final-$tag-$stamp@audit.local';
+  final user = await AuthRemoteDataSource(api()).register(RegisterRequest(firstName: 'Final', lastName: tag, email: email,
+      password: env['KORA_LIVE_PASSWORD']!, acceptsStudyParticipation: true, acceptedTermsVersion: docs.terms!.version,
+      acceptedPrivacyVersion: docs.privacy!.version, acceptedStudyConsentVersion: docs.studyConsent!.version));
+  final jwt = (await AuthRemoteDataSource(api()).login(LoginRequest(email: email, password: env['KORA_LIVE_PASSWORD']!))).token;
+  return (email: email, jwt: jwt, id: user.id);
+}
+
+/// First plan as the app asks for it: one operation, polled until terminal.
+Future<(GenerationOperation, int polls, int starts)> generate(String jwt) async {
+  final repo = PlanGenerationRepository(api(jwt));
+  var op = await repo.start();
+  var polls = 0;
+  while (!op.isTerminal && polls < 60) {
+    await Future<void>.delayed(Duration(seconds: (op.pollAfterSeconds ?? 2).clamp(1, 3)));
+    op = (await repo.find(op.id))!;
+    polls++;
+  }
+  return (op, polls, 1);
+}
+
+/// What the person would see as an error: the app's own reading of the backend answer.
+Future<(int?, String?, String)> failure(Future<Object?> Function() call) async {
+  try {
+    await call();
+    return (null, null, 'sin error');
+  } catch (e) {
+    final status = e is DioException ? e.response?.statusCode : (e is ApiException ? e.statusCode : null);
+    return (status, apiErrorCode(e), apiError(e));
+  }
+}
+
+bool showsInternalId(String message, int id) => RegExp(r'\b(usuario|cuenta|user)\s*' '$id' r'\b', caseSensitive: false).hasMatch(message);
+
+void main() {
+  final skip = base == null ? 'KORA_LIVE_API_BASE_URL not set (needs a running backend)' : (stage != null ? 'etapa $stage' : false);
+
+  group('integración', () {
+    late ({String email, String jwt, int id}) a;
+    late ({String email, String jwt, int id}) b;
+
+    setUpAll(() async {
+      if (base == null || stage != null) return;
+      a = await participant('a');
+      b = await participant('b');
+    });
+
+    test('F-03 sesión persistente: el token guardado sigue valiendo al reabrir la app; sin token, 401', () async {
+      final reopened = await AuthRemoteDataSource(api(a.jwt)).me();
+      log('F-03 GET /users/me con el token guardado (app reabierta) → 200 ${reopened.email == a.email ? 'misma cuenta' : 'OTRA cuenta'}');
+      expect(reopened.email, a.email);
+      final (status, _, _) = await failure(() => AuthRemoteDataSource(api()).me());
+      log('F-03 sin token → $status');
+      expect(status, 401);
+    }, skip: skip);
+
+    test('F-04 perfil: se crea una vez y se lee tal cual', () async {
+      final profiles = ProfileRepository(api(a.jwt));
+      expect(await profiles.fetch(), isNull, reason: 'cuenta nueva: sin perfil');
+      await profiles.save(Map.of(profileBody), exists: false);
+      final saved = (await profiles.fetch())!;
+      log('F-04 perfil: daysPerWeek=${saved['daysPerWeek']} availableDays=${saved['availableDays']} sessionMinutes=${saved['sessionMinutes']} goal=${saved['goalType']}');
+      expect(saved['daysPerWeek'], 3);
+      expect(saved['sessionMinutes'], 45);
+    }, skip: skip);
+
+    test('F-05/F-06 generación inicial asíncrona: una operación hasta COMPLETED; repetirla no genera otro plan', () async {
+      final (op, polls, _) = await generate(a.jwt);
+      log('F-05 POST /users/me/plan/generation → operación ${op.status.name} tras $polls consultas, planId=${op.planId}, semana ${op.weekStartDate}');
+      expect(op.status, GenerationStatus.completed);
+      final again = await PlanGenerationRepository(api(a.jwt)).start();
+      log('F-06 segunda petición (doble toque/reintento) → ${again.status.name}, planId=${again.planId} (el mismo)');
+      expect(again.planId, op.planId, reason: 'idempotente: ningún plan duplicado');
+      final plans = PlanRepository(api(a.jwt));
+      final current = (await plans.current())!;
+      expect(current['planId'], op.planId);
+      expect(jsonRows(current['workouts']), isNotEmpty);
+      final history = await plans.history();
+      log('F-06 historial (P2): ${history.length} plan(es) ${history.map((p) => p['planId']).toList()}; actual ${current['planId']} con ${jsonRows(current['workouts']).length} sesiones');
+      expect(history.where((p) => p['planId'] == op.planId), hasLength(1));
+    }, skip: skip);
+
+    test('F-11 historial y adaptaciones (P2) y limitaciones: las consultas de la app responden y se leen', () async {
+      final plans = PlanRepository(api(a.jwt));
+      final adaptations = await plans.adaptations();
+      final limitations = await plans.limitations();
+      log('F-11 GET /users/me/plan/adaptations → ${adaptations.length} (primera semana: ninguna adaptación todavía); limitaciones: ${jsonRows(limitations['limitations']).length}');
+      expect(adaptations, isA<List<Json>>());
+    }, skip: skip);
+
+    test('F-08/F-09/F-12 registro de ejercicios: sesión parcial, porcentaje calculado por el Backend; métricas legibles', () async {
+      final workouts = WorkoutRepository(api(a.jwt));
+      final plan = jsonRows((await PlanRepository(api(a.jwt)).current())!['workouts']);
+      final workout = plan.firstWhere(canStartWorkout);
+      final session = await workouts.start(workout['plannedWorkoutId']);
+      final exercises = jsonRows(workout['exercises']);
+      for (final e in exercises.take(exercises.length - 1)) {
+        await workouts.record(session['sessionId'], e['plannedExerciseId'], prescribedResult(e));
+      }
+      final finished = await workouts.finish(session['sessionId'], {'sessionRpe': 6, 'activeMinutes': 30});
+      log('F-09 sesión parcial: ${exercises.length - 1} de ${exercises.length} ejercicios → ${finished['completionPercentage']} % ${finished['status']}');
+      expect((finished['completionPercentage'] as num).toDouble(), lessThan(100));
+      final metrics = await DashboardRepository(api(a.jwt)).metrics();
+      log('F-12 GET /users/me/metrics/weekly → ${metrics.length} semana(s) cerrada(s) (la adherencia aparece al cerrar la semana: etapa adapt)');
+    }, skip: skip);
+
+    test('F-16 cambio de cuenta: cada token ve solo su cuenta y su plan', () async {
+      await ProfileRepository(api(b.jwt)).save({...profileBody, 'goalText': 'Cuenta B'}, exists: false);
+      final (opB, _, _) = await generate(b.jwt);
+      final planA = (await PlanRepository(api(a.jwt)).current())!['planId'];
+      final planB = (await PlanRepository(api(b.jwt)).current())!['planId'];
+      final meB = await AuthRemoteDataSource(api(b.jwt)).me();
+      final profB = (await ProfileRepository(api(b.jwt)).fetch())!;
+      log('F-16 A plan=$planA; B plan=$planB (${opB.status.name}); B ve su correo=${meB.email == b.email}, su objetivo=«${profB['goalText']}»');
+      expect(planB, isNot(planA));
+      expect(meB.email, b.email);
+      expect(profB['goalText'], 'Cuenta B');
+      final (status, _, _) = await failure(() => api(b.jwt).get('/users/me/plan/$planA'));
+      log('F-16 B pide el plan de A → $status (no lo ve)');
+      expect(status, anyOf(403, 404));
+    }, skip: skip);
+
+    test('F-15 cierre de sesión: el teléfono se desvincula; el token borrado ya no se usa', () async {
+      final devices = PushDeviceRepository(api(a.jwt));
+      final fid = 'fid-sintetico-final-$stamp';
+      final before = (await devices.devices()).length;
+      final reg = await devices.register(installationId: fid, appVersion: 'qa');
+      final registered = (await devices.devices()).length;
+      await devices.unregister(fid);
+      final left = (await devices.devices()).length;
+      log('F-15 teléfonos de la cuenta: $before → registro (${reg.created ? 'creado' : 'actualizado'}) $registered → desvinculación al cerrar sesión $left');
+      expect(registered, before + 1);
+      expect(left, before);
+    }, skip: skip);
+
+    test('F-13 retirada: ningún plan nuevo; sin plan, la generación se rechaza con código estable y sin id interno', () async {
+      final plansBefore = await PlanRepository(api(b.jwt)).history();
+      final withdrawn = await AuthRemoteDataSource(api(b.jwt)).withdraw();
+      log('F-13 POST /users/me/withdraw → withdrawnAt=${withdrawn.withdrawnAt != null}');
+      try {
+        final op = await PlanGenerationRepository(api(b.jwt)).start();
+        log('F-13 generación tras retirarse (ya tenía plan) → ${op.status.name}, planId=${op.planId}: el plan existente, ninguno nuevo');
+      } catch (e) {
+        log('F-13 generación tras retirarse (ya tenía plan) → ${apiErrorCode(e) ?? ''} «${apiError(e)}»');
+      }
+      final plansAfter = await PlanRepository(api(b.jwt)).history();
+      log('F-13 planes de la cuenta: ${plansBefore.length} antes, ${plansAfter.length} después');
+      expect(plansAfter.length, plansBefore.length, reason: 'una persona retirada no recibe planes nuevos');
+      // Sin plan todavía: la generación se rechaza.
+      final c = await participant('retirada-sin-plan');
+      await ProfileRepository(api(c.jwt)).save(Map.of(profileBody), exists: false);
+      await AuthRemoteDataSource(api(c.jwt)).withdraw();
+      final (status, code, message) = await failure(() => PlanGenerationRepository(api(c.jwt)).start());
+      log('F-13 retirada sin plan, generación → $status ${code ?? '(sin código)'} «$message»');
+      expect(status, anyOf(403, 409, 422));
+      expect(showsInternalId(message, c.id), isFalse, reason: 'id interno de la cuenta en el mensaje');
+      final consent = (await ConsentsRepository(api(b.jwt)).status()).accepted(ConsentType.studyParticipation);
+      log('F-13 consentimiento del estudio retirado: ${consent == null || consent.withdrawnAt != null}');
+    }, skip: skip);
+
+    test('C8 errores: ningún mensaje lleva el id interno de la cuenta (#103)', () async {
+      final cases = <String, Future<Object?> Function()>{
+        'plan ajeno o inexistente': () => api(a.jwt).get('/users/me/plan/999999'),
+        'perfil duplicado': () => ProfileRepository(api(a.jwt)).save(Map.of(profileBody), exists: false),
+        'sesión inexistente': () => WorkoutRepository(api(a.jwt)).byId(999999),
+      };
+      var withId = 0;
+      for (final MapEntry(key: name, value: call) in cases.entries) {
+        final (status, code, message) = await failure(call);
+        final leaks = showsInternalId(message, a.id);
+        if (leaks) withId++;
+        log('C8 $name → $status ${code ?? ''} «$message»${leaks ? '  <-- LLEVA EL ID INTERNO' : ''}');
+      }
+      log('C8 mensajes con el id interno de la cuenta: $withId de ${cases.length}');
+      if (env['KORA_EXPECT_NO_ID'] == 'si') expect(withId, 0);
+    }, skip: skip);
+  });
+
+  group('recuperación de contraseña (#102), con la app', () {
+    String? lastCode() {
+      final log = File(env['KORA_BACKEND_LOG']!).readAsStringSync();
+      final m = RegExp(r'RECUPERACION \(SOLO DESARROLLO[^\n]*codigo ([A-Za-z0-9_-]+) valido').allMatches(log).toList();
+      return m.isEmpty ? null : m.last.group(1);
+    }
+
+    test('F-14 dos códigos: el primero deja de servir, el segundo cambia la clave y no se reutiliza', () async {
+      final p = await participant('recupera');
+      final auth = AuthRemoteDataSource(api());
+      final pw = env['KORA_LIVE_PASSWORD']!;
+      await auth.forgotPassword(p.email);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final first = lastCode();
+      await auth.forgotPassword(p.email);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final second = lastCode();
+      expect(first, isNotNull);
+      expect(second, isNot(first));
+      final (s1, c1, m1) = await failure(() => auth.resetPassword(code: first!, password: '${pw}N1'));
+      log('F-14 confirmar con el PRIMER código → ${s1 ?? 'aceptado (204)'} ${c1 ?? ''} «$m1»');
+      final (s2, _, m2) = await failure(() => auth.resetPassword(code: second!, password: '${pw}N1'));
+      log('F-14 confirmar con el SEGUNDO código → ${s2 ?? 'aceptado (204)'} «$m2»');
+      final (s3, _, m3) = await failure(() => auth.resetPassword(code: second!, password: '${pw}N2'));
+      log('F-14 reutilizar el segundo código → $s3 «$m3»');
+      final (s4, _, _) = await failure(() => auth.login(LoginRequest(email: p.email, password: '${pw}N1')));
+      final (s5, _, _) = await failure(() => AuthRemoteDataSource(api(p.jwt)).me());
+      log('F-14 login con la clave nueva → ${s4 ?? 200}; sesión anterior (token viejo) → ${s5 ?? 200}');
+      expect(s3, isNotNull, reason: 'un código usado no vuelve a servir');
+      expect(s4, isNull, reason: 'la clave nueva funciona');
+      if (env['KORA_EXPECT_SINGLE_CODE'] == 'si') {
+        expect(s1, isNotNull, reason: '#102: solo vale el código más reciente');
+        expect(s2, isNull, reason: 'el código vigente cambia la clave');
+      }
+    }, skip: base == null || stage != null || env['KORA_BACKEND_LOG'] == null ? 'necesita KORA_BACKEND_LOG' : false);
+  });
+
+  group('adaptación semanal (reloj del Backend adelantado)', () {
+    final stateFile = env['KORA_FINAL_STATE'];
+
+    test('prepare: participante con plan; una sesión completa y otra parcial en la semana medida', () async {
+      final p = await participant('adapta');
+      await ProfileRepository(api(p.jwt)).save(Map.of(profileBody), exists: false);
+      final (op, _, _) = await generate(p.jwt);
+      final workouts = WorkoutRepository(api(p.jwt));
+      final plan = jsonRows((await PlanRepository(api(p.jwt)).current())!['workouts']);
+      final open = plan.where(canStartWorkout).toList();
+      var done = 0;
+      for (final (i, w) in open.take(2).indexed) {
+        final s = await workouts.start(w['plannedWorkoutId']);
+        final ex = jsonRows(w['exercises']);
+        for (final e in i == 0 ? ex : ex.take(1)) {
+          await workouts.record(s['sessionId'], e['plannedExerciseId'], prescribedResult(e));
+        }
+        final f = await workouts.finish(s['sessionId'], {'sessionRpe': 6, 'activeMinutes': 30});
+        log('prepare sesión ${w['plannedWorkoutId']} → ${f['completionPercentage']} % ${f['status']}');
+        done++;
+      }
+      final r = await participant('adapta-retirada');
+      await ProfileRepository(api(r.jwt)).save(Map.of(profileBody), exists: false);
+      final (opR, _, _) = await generate(r.jwt);
+      await AuthRemoteDataSource(api(r.jwt)).withdraw();
+      log('prepare persona retirada con plan ${opR.planId}');
+      File(stateFile!).writeAsStringSync(jsonEncode({'email': p.email, 'planId': op.planId, 'week': op.weekStartDate, 'sessions': done, 'withdrawn': r.email}));
+      log('prepare plan ${op.planId} semana ${op.weekStartDate}: $done sesiones registradas');
+    }, skip: base == null || stage != 'prepare' ? 'etapa prepare' : false);
+
+    test('adapt: tras el cierre semanal real, el plan nuevo, la adaptación y la adherencia se leen en la app (P2)', () async {
+      final s = jsonDecode(File(stateFile!).readAsStringSync()) as Map<String, dynamic>;
+      final jwt = (await AuthRemoteDataSource(api()).login(LoginRequest(email: s['email'], password: env['KORA_LIVE_PASSWORD']!))).token;
+      final plans = PlanRepository(api(jwt));
+      List<Json> history = [];
+      for (var i = 0; i < 60; i++) {
+        history = await plans.history();
+        if (history.length > 1) break;
+        await Future<void>.delayed(const Duration(seconds: 5));
+      }
+      final current = (await plans.current())!;
+      final adaptations = await plans.adaptations();
+      final metrics = await DashboardRepository(api(jwt)).metrics();
+      log('adapt historial: ${history.map((p) => '${p['planId']}(${p['weekStartDate']})').toList()}; actual ${current['planId']} semana ${current['weekStartDate']}');
+      for (final a in adaptations.take(3)) {
+        log('adapt adaptación: ${jsonEncode(a)}');
+      }
+      for (final m in metrics.take(2)) {
+        log('adapt métrica semanal: ${jsonEncode(m)}');
+      }
+      expect(history.length, greaterThan(1), reason: 'el cierre semanal publicó el plan siguiente');
+      expect(current['planId'], isNot(s['planId']));
+      expect(adaptations, isNotEmpty, reason: 'la adaptación de la semana medida se consulta (P2)');
+      expect(metrics, isNotEmpty, reason: 'la adherencia de la semana medida se lee');
+      final rj = (await AuthRemoteDataSource(api()).login(LoginRequest(email: s['withdrawn'], password: env['KORA_LIVE_PASSWORD']!))).token;
+      final rHistory = await PlanRepository(api(rj)).history();
+      log('adapt persona retirada: ${rHistory.length} plan(es) tras el cierre semanal (no recibe el plan siguiente)');
+      expect(rHistory, hasLength(1), reason: 'una persona retirada no recibe planes nuevos');
+    }, timeout: const Timeout(Duration(minutes: 6)), skip: base == null || stage != 'adapt' ? 'etapa adapt' : false);
+  });
+}

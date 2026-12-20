@@ -1,0 +1,75 @@
+21:21:57 W1 · Registro con casillas manuales
+21:22:14 OK    las tres casillas empiezan desmarcadas
+21:22:15 OK    el nombre abre el documento con su versión
+21:22:17 OK    abrirlo no marca la casilla
+21:22:20   [api] POST /auth/register 201
+21:22:20   [api] POST /auth/login 200
+21:22:22 OK    cuenta creada: entra al perfil
+21:22:22   captura F-W1-perfil
+21:22:22 W2 · Perfil y generación inicial asíncrona
+21:22:48   [api] POST /users/me/profile 201
+21:22:49   [api] POST /users/me/plan/generation 202
+21:23:45 OK    plan generado y visible en Inicio
+21:23:46   captura F-W2-inicio
+21:23:46 OK    una sola petición de generación
+21:23:46 W3 · Sesión persistente: cerrar y reabrir Kora
+21:23:52 OK    al reabrir sigue la sesión (Inicio, sin pedir credenciales)
+21:23:52 W4 · Registro completo («Marcar varios») y finalizar
+21:23:59   [api] POST /workouts/43/start 201
+21:24:02 OK    sesión en curso con su guía de esfuerzo
+21:24:02   captura F-W4-sesion
+21:24:06   [api] PUT /sessions/11/exercises/331 200
+21:24:06   [api] PUT /sessions/11/exercises/332 200
+21:24:07   [api] PUT /sessions/11/exercises/333 200
+21:24:08   [api] PUT /sessions/11/exercises/334 200
+21:24:08   [api] PUT /sessions/11/exercises/335 200
+21:24:09   [api] PUT /sessions/11/exercises/336 200
+21:24:10   [api] PUT /sessions/11/exercises/337 200
+21:24:11   [api] PUT /sessions/11/exercises/338 200
+21:24:16 OK    el resumen dice lo registrado
+21:24:19   [api] POST /sessions/11/finish 200
+21:24:24   captura F-W4-finalizada
+21:24:24 W5 · P1: sin conexión queda pendiente; al volver la conexión se envía
+21:24:36   [api] POST /workouts/44/start 201
+21:24:47   [falla] http://localhost:8080/api/v1/sessions/12/exercises/339 net::ERR_INTERNET_DISCONNECTED
+21:24:47 OK    queda «Pendiente de enviar» (P1)
+21:24:48   captura F-W5-pendiente
+21:24:59 OK    al reabrir Kora y volver a la rutina, el resultado sigue «Pendiente de enviar» (no se perdió)
+21:24:59 OK    no se reenvió solo, sin que la persona lo pida
+21:24:59   captura F-W5-pendiente-tras-reabrir
+21:25:00   [api] PUT /sessions/12/exercises/339 200
+21:25:06 OK    «Reintentar envío» lo envía una vez y el Backend lo guarda (PUT 200)
+21:25:08 OK    ya no queda pendiente
+21:25:09   captura F-W5-enviado
+21:25:11   [api] POST /sessions/12/abandon 200
+21:25:13 W6 · Progreso e historial
+21:25:20   captura F-W6-progreso
+21:25:23 OK    Progreso se abre sin errores
+21:25:23 W7 · Cerrar sesión y cambiar de cuenta
+21:25:29 OK    vuelve a la entrada
+21:25:32 OK    ninguna petición 401 tras cerrar sesión
+21:25:36   [api] POST /auth/login 200
+21:25:53 OK    la otra cuenta entra
+21:25:55 OK    Perfil muestra solo la otra cuenta
+21:25:59 OK    la otra cuenta no ve pendientes de la primera
+21:25:59   captura F-W7-otra-cuenta
+21:25:59 W8 · 429 al iniciar sesión con la clave mal repetida (navegador)
+21:26:37 FALLA mensaje del Backend, sin códigos internos
+21:26:37   ¿muestra cuánto esperar? NO (el navegador no recibe Retry-After)
+21:26:37 FALLA Flutter Web lee Retry-After y dice cuánto esperar (#101)
+21:26:37   captura F-W8-limite-429
+21:26:37 fin
+21:27:50 W8 · 429 al iniciar sesión con la clave mal repetida (navegador)
+21:27:58   [api] POST /auth/login 401
+21:28:02   [api] POST /auth/login 401
+21:28:05   [api] POST /auth/login 401
+21:28:09   [api] POST /auth/login 401
+21:28:13   [api] POST /auth/login 401
+21:28:16   [api] POST /auth/login 429
+21:28:20   [api] POST /auth/login 429
+21:28:28 OK    sin reintentos automáticos: ninguna petición de inicio de sesión en 6 s sin que la persona pulse
+21:28:28 OK    mensaje del Backend, sin códigos internos
+21:28:28   ¿muestra cuánto esperar? SÍ: Podrás intentarlo de nuevo en 15 minutos
+21:28:28 OK    Flutter Web lee Retry-After y dice cuánto esperar (#101)
+21:28:28   captura F-W8-limite-429
+21:28:28 fin

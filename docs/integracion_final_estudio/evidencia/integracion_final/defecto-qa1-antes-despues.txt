@@ -1,0 +1,8 @@
+# Defecto QA-1: 1_backend_de_pruebas.ps1 con el Backend a961b4a (#105) sobre la base nueva kora_qa_android
+## ANTES (argumentos del script sin --fitsense.flyway.migrate=true)
+FLYWAY_PROTEGIDO: la base esta en la version ninguna y hay 69 migraciones pendientes (V1, V2, V3, ..., V65, V66). No se aplica ninguna y el backend no arranca. Comprueba el historial con la consulta de solo lectura, haz una copia verificada y, solo entonces, arranca con FITSENSE_FLYWAY_MIGRATE=true.
+Started: 0 · tablas creadas: 0
+## DESPUÉS (argumentos extraídos del .ps1 corregido)
+Successfully applied 69 migrations to schema "public"
+Started FitsenseApplication in 14.885 seconds 
+GET /legal-documents → 200
