@@ -1,0 +1,112 @@
+# Kora Staging (pe.fit.kora.staging, «Kora Staging», KORA_ENV=develop): APK INTERNO para la validación técnica
+# con cuentas sintéticas contra el entorno de pruebas (Render, https://kora-backend-staging.onrender.com).
+# - Otra app junto a Kora: no reemplaza ni toca la versión de producción instalada.
+# - Sin Firebase (no recibe push), sin medios de terceros (M-06) y sin reconsentimiento D6.
+# - Firmado con la clave de depuración del runner: cada compilación tiene otra firma, así que para instalar
+#   una nueva hay que desinstalar la anterior. No se distribuye por Firebase App Distribution ni a participantes.
+# Ver docs/distribucion/APK_INTERNO_STAGING.md.
+name: Kora Staging APK (interno)
+
+on:
+  workflow_dispatch:
+    inputs:
+      recuperacion_contrasena:
+        description: Mostrar la recuperación de contraseña (Resend configurado en el Backend de pruebas)
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - .github/workflows/kora-staging-apk.yml
+      - tool/staging/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kora-staging-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      # The whole suite as in CI, then the staging parameters (KORA_ENV=develop: Render only, push off). The suite
+      # is not compiled with KORA_ENV=develop because its push tests describe the app with push on (production).
+      - name: Pruebas y parametros de staging
+        run: |
+          flutter pub get
+          flutter test
+          tool/staging/verificar_parametros_staging.sh
+
+      # Same agreed study texts as production (public texts); recovery on unless the dispatch turns it off.
+      - name: Compilacion (release, KORA_ENV=develop, clave de depuracion)
+        env:
+          KORA_PASSWORD_RECOVERY_ENABLED: ${{ github.event_name == 'pull_request' && 'true' || (inputs.recuperacion_contrasena && 'true' || 'false') }}
+          KORA_STUDY_CONTACT: support@koralabs.fit
+          KORA_PAIN_SAFETY_MESSAGE: Si sientes dolor durante un ejercicio, detén la actividad. Si el dolor persiste, consulta con un profesional de la salud. Si es intenso, busca atención médica urgente. Kora no sustituye la evaluación médica.
+          KORA_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          rm -f android/key.properties
+          tool/staging/compilar_apk_staging.sh
+
+      - name: Verificacion del APK interno
+        env:
+          KORA_PASSWORD_RECOVERY_ENABLED: ${{ github.event_name == 'pull_request' && 'true' || (inputs.recuperacion_contrasena && 'true' || 'false') }}
+          CONTACTO: support@koralabs.fit
+          DOLOR: Si sientes dolor durante un ejercicio, detén la actividad. Si el dolor persiste, consulta con un profesional de la salud. Si es intenso, busca atención médica urgente. Kora no sustituye la evaluación médica.
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          fallos=()
+          "$bt/aapt2" dump badging "$apk" > badging.txt
+          grep -E "^package:|^application-label:" badging.txt
+          grep -q "package: name='pe.fit.kora.staging' " badging.txt || fallos+=("el paquete no es pe.fit.kora.staging")
+          grep -q "^application-label:'Kora Staging'$" badging.txt || fallos+=("el nombre no es «Kora Staging»")
+          ! "$bt/aapt2" dump resources "$apk" | grep -q "string/google_app_id" || fallos+=("lleva configuración de Firebase")
+          "$bt/apksigner" verify --print-certs "$apk" | grep -E "certificate (DN|SHA-256)"
+          mkdir -p x && unzip -q -o "$apk" 'lib/*/libapp.so' -d x
+          for lib in x/lib/*/libapp.so; do
+            abi=$(basename "$(dirname "$lib")")
+            grep -aq "https://kora-backend-staging.onrender.com/api/v1" "$lib" || fallos+=("$abi: no contiene la API de pruebas")
+            for prohibido in hasaneyldrm exercises-dataset ://localhost ://10.0.2.2 neon.tech; do
+              ! grep -aq "$prohibido" "$lib" || fallos+=("$abi: contiene «$prohibido»")
+            done
+            LC_ALL=C grep -aqF -- "$CONTACTO" "$lib" || fallos+=("$abi: sin el contacto del estudio")
+            printf '%s' "$DOLOR" | iconv -f UTF-8 -t ISO-8859-1 > dolor.bin
+            LC_ALL=C grep -aqF -f dolor.bin "$lib" || fallos+=("$abi: sin el mensaje de dolor")
+            if grep -aq "https://api.koralabs.fit" "$lib"; then echo "::notice::$abi: la URL de producción aparece en el código (constante); la app de pruebas la rechaza al resolver la configuración."; fi
+          done
+          if (( ${#fallos[@]} )); then printf 'APK interno NO apto:\n'; printf ' - %s\n' "${fallos[@]}"; exit 1; fi
+          version=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          nombre="kora-staging-${version}-${{ github.run_number }}.apk"
+          mv "$apk" "build/$nombre"
+          (cd build && sha256sum "$nombre" | tee "$nombre.sha256")
+          echo "NOMBRE=$nombre" >> "$GITHUB_ENV"
+          {
+            echo "### APK interno de pruebas: $nombre"
+            echo "- pe.fit.kora.staging · Kora Staging · API https://kora-backend-staging.onrender.com/api/v1"
+            echo "- Sin Firebase · sin medios de terceros (M-06) · D6 desactivado · textos del estudio incluidos"
+            echo "- Recuperación de contraseña: $([ "$KORA_PASSWORD_RECOVERY_ENABLED" = true ] && echo activada || echo desactivada)"
+            echo "- Firma de depuración del runner: desinstalar la versión interna anterior antes de instalar esta."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOMBRE }}
+          path: |
+            build/${{ env.NOMBRE }}
+            build/${{ env.NOMBRE }}.sha256
+          retention-days: 7
+          if-no-files-found: error
