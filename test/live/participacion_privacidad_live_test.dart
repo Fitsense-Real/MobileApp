@@ -50,7 +50,7 @@ Dio plain([String? jwt]) => Dio(BaseOptions(baseUrl: base!, contentType: Headers
 
 Future<({int id, String jwt, String email})> newAccount(String tag) async {
   final docs = await LegalDocumentsRepository(plain()).current();
-  final email = 'audit-privacidad-$tag-$stamp@audit.local';
+  final email = 'audit-privacidad-$tag-$stamp@${env['KORA_LIVE_EMAIL_DOMAIN'] ?? 'audit.local'}';
   final auth = AuthRemoteDataSource(plain());
   final user = await auth.register(RegisterRequest(firstName: 'Privacidad', lastName: tag, email: email, password: password,
       acceptsStudyParticipation: true, acceptedTermsVersion: docs.terms!.version, acceptedPrivacyVersion: docs.privacy!.version,
