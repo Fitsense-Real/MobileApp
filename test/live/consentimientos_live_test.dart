@@ -35,7 +35,7 @@ Dio plain([String? jwt]) => Dio(BaseOptions(baseUrl: base!, contentType: Headers
 final auth = AuthRemoteDataSource(plain());
 
 RegisterRequest request(String tag, {bool participates = true, String? terms, String? privacy, String? study}) => RegisterRequest(
-      firstName: 'Contrato', lastName: tag, email: 'audit-contrato-$tag-$stamp@audit.local', password: env['KORA_LIVE_PASSWORD']!,
+      firstName: 'Contrato', lastName: tag, email: 'audit-contrato-$tag-$stamp@${env['KORA_LIVE_EMAIL_DOMAIN'] ?? 'audit.local'}', password: env['KORA_LIVE_PASSWORD']!,
       acceptsStudyParticipation: participates, acceptedTermsVersion: terms, acceptedPrivacyVersion: privacy, acceptedStudyConsentVersion: study);
 
 Future<String?> loginOf(String email) async {
