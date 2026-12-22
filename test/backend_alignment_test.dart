@@ -195,9 +195,11 @@ void main() {
       expect(search.queryParameters, {'search': 'sentadilla', 'limit': 30});
     });
     test('password recovery is offered as working only when enabled at build time', () {
-      // No production mail provider yet: without PASSWORD_RECOVERY_ENABLED=true the
-      // login explains it is not available instead of offering a flow that never arrives.
-      expect(ApiConstants.passwordRecoveryAvailable, isFalse);
+      // Off unless the build passes PASSWORD_RECOVERY_ENABLED=true (the production
+      // workflow's «recuperacion_contrasena»): without it the login explains it is not
+      // available instead of offering a flow that never arrives. The suite runs with
+      // and without the flag, so compare with what this build was given.
+      expect(ApiConstants.passwordRecoveryAvailable, const bool.fromEnvironment('PASSWORD_RECOVERY_ENABLED'));
     });
     test('password reset errors of backend 5977d28 get clear messages', () async {
       for (final (status, path, message) in [
